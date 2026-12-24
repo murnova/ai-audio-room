@@ -100,7 +100,7 @@
       background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11px; font-weight: 800;
     }
     .meter-wrap { height: 11px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; border: 1px solid #cbd5e1; }
-    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #0284c7); transition: width 160ms ease-out; }
+    .meter-fill { height: 100%; width: 0%; background: #16a34a; transition: width 120ms ease-out, background-color 120ms ease-out; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
     .err { background: #fef2f2; border-color: #fecaca; color: #991b1b; font-weight: 700; }
     .alert { background: #fffbeb; border-color: #fde68a; color: #92400e; font-weight: 800; }
@@ -198,7 +198,7 @@
           <div class="meter-wrap"><div id="meterSelf" class="meter-fill"></div></div>
         </div>
         <div class="card" style="margin:0;">
-          <small>Partner: <b id="dbPartner" class="mono">-inf dB</b></small>
+          <small>Partner: <b id="dbPartner" class="mono">0 dBL</b></small>
           <div class="meter-wrap"><div id="meterPartner" class="meter-fill"></div></div>
         </div>
       </div>
@@ -242,14 +242,20 @@
     });
 
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
-    const CHUNK_MS = 240000; // 4 minutes: <4 min = 1 WAV chunk, >4 min = split every 4 min
-    const DB_HOLD_MS = 3500;
-    const PROFILE_KEY = "murnova_profile_v17";
-    const HISTORY_KEY = "murnova_history_v17";
-    const REC_SEQ_KEY = "murnova_seq_v17";
-    const NAV_KEY = "murnova_nav_v17";
-    const DRAFT_KEY = "murnova_room_draft_v17";
+    const CHUNK_MS = 240000;
+    const DB_HOLD_MS = 500;
+    const PROFILE_KEY = "murnova_profile_v19";
+    const HISTORY_KEY = "murnova_history_v19";
+    const REC_SEQ_KEY = "murnova_seq_v19";
+    const NAV_KEY = "murnova_nav_v19";
+    const DRAFT_KEY = "murnova_room_draft_v19";
+    const HOST_CODE_KEY = "murnova_last_host_code_v19";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+    const CODE_TO_LANG = {
+      SNT: "Santhali", HND: "Hindi", BNG: "Bengali", ENG: "English",
+      ORD: "Odia", URD: "Urdu", MND: "Mundari", HO: "Ho",
+      ASM: "Assamese", MRT: "Marathi", MTH: "Maithili", NPL: "Nepali"
+    };
 
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "guest", generatedLink = "";
     let peer = null, presenceConn = null, mediaCall = null, audioConnected = false, partnerPresent = false, remotePeerId = "";
@@ -257,7 +263,7 @@
     let chunksLocal = [], chunksRemote = [], chunksCombined = [];
     let currentRecCode = "", sessionFolder = "", sessionStamp = 0, stopsPending = 0, submittedFolderLock = "";
     let timerInterval = null, recStartMs = 0, meterCtx = null, meterRaf = null, reviewBundle = null, isRecording = false, micActive = false, micAlertTimer = null;
-    let queuedChunksCount = 0;
+    let queuedChunksCount = 0, joinRetryTimer = null, joinAttempts = 0;
     const uploadQueue = []; let flushing = false;
 
     const sanitizeJoinCode = v => {
@@ -377,13 +383,31 @@
     };
     $('copyInviteBtn').onclick = () => { if (generatedLink) navigator.clipboard?.writeText(generatedLink); alert('Meeting link copied'); };
     $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay')?.textContent || ''); alert('Room code copied'); };
-    $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay')?.textContent || '', 'host');
+    $('enterHostRoomBtn').onclick = () => {
+      const code = ($('genCodeDisplay')?.textContent || '').trim().toUpperCase();
+      try { localStorage.setItem(HOST_CODE_KEY, code); } catch (_) {}
+      openRoom(code, 'host');
+    };
     $('joinCodeInput').addEventListener('input', () => saveDraftState(getCurrentScreenId()));
     $('joinRoomBtn').onclick = () => {
       let raw = ($('joinCodeInput')?.value || '').trim(); if (!raw) return alert('Room Code डालें।');
       let role = 'guest';
       try { if (raw.startsWith('http')) { const u = new URL(raw); raw = u.searchParams.get('room') || raw; role = u.searchParams.get('role') || 'guest'; } } catch (_) {}
-      openRoom(raw.toUpperCase(), role);
+      const code = raw.toUpperCase();
+
+      let myLastHost = '';
+      try { myLastHost = (localStorage.getItem(HOST_CODE_KEY) || '').toUpperCase(); } catch (_) {}
+      if (role !== 'host' && myLastHost && code === myLastHost) {
+        return alert('यह आपका ही बनाया हुआ रूम कोड है। कृपया खुद का कोड खुद के मोबाइल में एंटर न करें।');
+      }
+
+      const prefix = code.split('-')[0];
+      const myLangCode = (profile?.langCode || '').toUpperCase();
+      if (CODE_TO_LANG[prefix] && myLangCode && prefix !== myLangCode) {
+        return alert(`यह कोड ${CODE_TO_LANG[prefix]} भाषा का है। कृपया ${profile.language} का कोड डालें या प्रोफ़ाइल में भाषा ठीक करें।`);
+      }
+
+      openRoom(code, role);
     };
 
     const initParams = new URLSearchParams(location.search);
@@ -411,7 +435,8 @@
       cleanLocalStream = null;
       const btn = $('micToggleBtn');
       if (btn) { btn.textContent = 'Mic: OFF'; btn.className = 'warn'; }
-      if ($('meterSelf')) $('meterSelf').style.width = '0%';
+      const ms = $('meterSelf');
+      if (ms) { ms.style.width = '0%'; ms.style.background = '#dc2626'; }
       setText('dbSelf', 'OFF');
     }
 
@@ -466,7 +491,7 @@
       const selfA = mk(cleanLocalStream), remA = mk(remoteStreamGlobal);
       const tick = (now) => {
         const step = (obj, isOn) => {
-          if (!obj || !isOn) return { pct: 0, text: isOn ? '-inf dB' : 'OFF' };
+          if (!obj || !isOn) return { pct: 0, text: isOn ? '0 dBL' : 'OFF', color: '#dc2626' };
           obj.a.getByteTimeDomainData(obj.d);
           let sum = 0; for (let i = 0; i < obj.d.length; i++) { const v = (obj.d[i] - 128) / 128; sum += v * v; }
           const rms = Math.sqrt(sum / obj.d.length);
@@ -474,20 +499,32 @@
           const pct = Math.min(100, Math.round(rms * 260));
           if (db !== null && (obj.heldDb === null || db >= obj.heldDb - 1 || now >= obj.holdUntil)) {
             obj.heldDb = db; obj.heldPct = pct; obj.holdUntil = now + DB_HOLD_MS;
-          } else if (db === null && now >= obj.holdUntil) { obj.heldDb = null; obj.heldPct = 0; }
+          } else if (db === null && now >= obj.holdUntil) {
+            obj.heldDb = null; obj.heldPct = 0;
+          }
           const lvl = obj.heldDb !== null ? Math.max(0, Math.min(100, obj.heldDb + 60)) : 0;
-          return { pct: obj.heldPct, text: obj.heldDb !== null ? `${obj.heldDb} dB (Lvl ${lvl})` : '-inf dB' };
+          const color = (lvl >= 28 && lvl <= 48) ? '#16a34a' : '#dc2626';
+          return { pct: obj.heldPct, text: `${lvl} dBL`, color };
         };
         const s = step(selfA, micActive), r = step(remA, Boolean(remoteStreamGlobal));
-        if (!selfA || now - selfA.lastUi > 220) { if ($('meterSelf')) $('meterSelf').style.width = s.pct + '%'; setText('dbSelf', s.text); if (selfA) selfA.lastUi = now; }
-        if (!remA || now - remA.lastUi > 220) { if ($('meterPartner')) $('meterPartner').style.width = r.pct + '%'; setText('dbPartner', r.text); if (remA) remA.lastUi = now; }
+        if (!selfA || now - selfA.lastUi > 100) {
+          const ms = $('meterSelf');
+          if (ms) { ms.style.width = s.pct + '%'; ms.style.background = s.color; }
+          setText('dbSelf', s.text);
+          if (selfA) selfA.lastUi = now;
+        }
+        if (!remA || now - remA.lastUi > 100) {
+          const mp = $('meterPartner');
+          if (mp) { mp.style.width = r.pct + '%'; mp.style.background = r.color; }
+          setText('dbPartner', r.text);
+          if (remA) remA.lastUi = now;
+        }
         meterRaf = requestAnimationFrame(tick);
       };
       meterRaf = requestAnimationFrame(tick);
     }
-      </script>
-        <script>
-    // Convert any recorded audio Blob (webm/ogg/etc.) -> 16-bit PCM WAV Blob (48kHz mono when possible)
+                                        </script>
+                                          <script>
     function audioBufferToWavBlob(buffer) {
       const numChannels = 1;
       const sampleRate = buffer.sampleRate || 48000;
@@ -501,12 +538,12 @@
       writeStr(8, 'WAVE');
       writeStr(12, 'fmt ');
       view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true); // PCM
+      view.setUint16(20, 1, true);
       view.setUint16(22, numChannels, true);
       view.setUint32(24, sampleRate, true);
       view.setUint32(28, sampleRate * numChannels * 2, true);
       view.setUint16(32, numChannels * 2, true);
-      view.setUint16(34, 16, true); // 16-bit
+      view.setUint16(34, 16, true);
       writeStr(36, 'data');
       view.setUint32(40, byteLength, true);
       let offset = 44;
@@ -582,6 +619,7 @@
     }
 
     function cleanupRoomAll() {
+      clearTimeout(joinRetryTimer);
       disconnectAudioOnly(false);
       if (presenceConn) { try { presenceConn.close(); } catch (_) {} presenceConn = null; }
       if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
@@ -590,11 +628,13 @@
 
     function initPresencePeer() {
       if (typeof Peer === 'undefined') { setText('roomStatus', 'Status: PeerJS blocked/offline.'); return; }
+      clearTimeout(joinRetryTimer);
       const baseId = 'murnova-' + activeRoom.toLowerCase();
       const myId = activeRole === 'host' ? baseId : baseId + '-g-' + Math.floor(Math.random() * 99999);
-      peer = new Peer(myId, { config: RTC_CONFIG });
+      peer = new Peer(myId, { config: RTC_CONFIG, debug: 1 });
       peer.on('open', id => {
-        setText('roomStatus', 'Status: Mic OFF. Room ready (' + id + ').');
+        joinAttempts = 0;
+        setText('roomStatus', 'Status: Room ready (' + id + '). Connecting...');
         if (activeRole === 'host') {
           peer.on('connection', wirePresenceConn);
           peer.on('call', call => {
@@ -602,9 +642,28 @@
             mediaCall = call; call.answer(cleanLocalStream); call.on('stream', attachRemoteStream);
             call.peerConnection?.addEventListener('iceconnectionstatechange', () => setText('iceState', call.peerConnection.iceConnectionState));
           });
-        } else { remotePeerId = baseId; wirePresenceConn(peer.connect(baseId, { reliable: true })); }
+        } else {
+          remotePeerId = baseId;
+          const conn = peer.connect(baseId, { reliable: true });
+          wirePresenceConn(conn);
+          setTimeout(() => {
+            if (!partnerPresent && peer && !peer.destroyed) {
+              try { conn.close(); } catch (_) {}
+              wirePresenceConn(peer.connect(baseId, { reliable: true }));
+            }
+          }, 2500);
+        }
       });
-      peer.on('error', e => { setText('roomStatus', 'Status: Signaling - ' + e.type); });
+      peer.on('disconnected', () => {
+        if (peer && !peer.destroyed) peer.reconnect();
+      });
+      peer.on('error', e => {
+        setText('roomStatus', 'Status: Signaling - ' + e.type);
+        if (activeRole !== 'host' && (e.type === 'peer-unavailable' || e.type === 'network') && joinAttempts < 5) {
+          joinAttempts++;
+          joinRetryTimer = setTimeout(() => { cleanupRoomAll(); initPresencePeer(); }, 2000);
+        }
+      });
     }
 
     $('audioToggleBtn').onclick = () => {

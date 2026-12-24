@@ -71,8 +71,17 @@
     .screen.active { display: block; }
     .hidden { display: none !important; }
     h2 { margin: 0 0 14px; font-size: 20px; font-weight: 800; color: var(--txt); }
+    .center-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
     label { display: block; font-size: 12px; color: var(--mut); font-weight: 700; }
+    .big-label { font-size: 16px; font-weight: 900; color: var(--txt); letter-spacing: .02em; }
     input, select, button { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; }
     input, select { background: var(--panel2); color: var(--txt); margin-top: 6px; }
     button { cursor: pointer; font-weight: 700; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border: none; }
@@ -91,7 +100,7 @@
       background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11px; font-weight: 800;
     }
     .meter-wrap { height: 11px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; border: 1px solid #cbd5e1; }
-    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #0284c7); transition: width 80ms linear; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #0284c7); transition: width 160ms ease-out; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
     .err { background: #fef2f2; border-color: #fecaca; color: #991b1b; font-weight: 700; }
     .alert { background: #fffbeb; border-color: #fde68a; color: #92400e; font-weight: 800; }
@@ -110,10 +119,10 @@
     <div class="bar err hidden" id="errBox"></div>
 
     <section id="screenOnboarding" class="screen active">
-      <h2>Speaker Studio</h2>
+      <h2 style="text-align:center;">Speaker Studio</h2>
       <div class="grid">
-        <label>Full Name <input id="pName" placeholder="e.g. Lita Murmu" /></label>
-        <label>Age <input id="pAge" type="number" min="10" max="100" placeholder="e.g. 24" /></label>
+        <label>Full Name <input id="pName" placeholder="e.g. Marang Buru Murmu" /></label>
+        <label>Age <input id="pAge" type="number" min="10" max="100" placeholder="e.g. 26" /></label>
         <label>Gender
           <select id="pGender">
             <option value="Male">Male</option>
@@ -123,7 +132,7 @@
         </label>
         <label>Language
           <select id="pLang">
-            <option value="Santhali (Ol Chiki)" data-code="SNT">Santhali (Ol Chiki)</option>
+            <option value="Santhali" data-code="SNT">Santhali</option>
             <option value="Hindi" data-code="HND">Hindi</option>
             <option value="Bengali" data-code="BNG">Bengali</option>
             <option value="English" data-code="ENG">English</option>
@@ -142,26 +151,25 @@
     </section>
 
     <section id="screenHub" class="screen">
-      <div class="row" style="align-items:center;">
+      <div class="center-head">
         <h2 style="margin:0;">Session Hub</h2>
-        <button id="editProfileBtn" type="button" class="sec" style="max-width:170px;">Edit Profile</button>
+        <button id="editProfileBtn" type="button" class="sec" style="max-width:220px;">Edit Profile</button>
       </div>
 
       <div class="card">
         <button id="genRoomBtn" type="button">Generate Meeting Link &amp; Room Code</button>
         <div id="genPanel" class="hidden" style="margin-top:12px;">
-          <div class="row"><button id="copyInviteBtn" type="button" class="sec">कॉपी मीटिंग लिंक</button></div>
+          <div class="row"><button id="copyInviteBtn" type="button" class="sec">Copy Meeting Link</button></div>
           <div class="row"><button id="copyCodeBtn" type="button" class="sec">Copy Code</button></div>
           <div class="bar">
             <div>Room Code: <span id="genCodeDisplay" class="mono">—</span></div>
-            <div style="margin-top:6px;">Invite Link: <span id="genLinkDisplay" class="mono">—</span></div>
           </div>
           <div class="row"><button id="enterHostRoomBtn" type="button" class="ok">Open Room</button></div>
         </div>
       </div>
 
       <div class="card">
-        <label>Room Code / Invite Link <input id="joinCodeInput" placeholder="e.g. SNT-4821" /></label>
+        <label class="big-label">Enter Your Room Code <input id="joinCodeInput" placeholder="e.g. SNT-4821" /></label>
         <div class="row"><button id="joinRoomBtn" type="button">Join Room Now</button></div>
       </div>
 
@@ -171,7 +179,7 @@
     <section id="screenRoom" class="screen">
       <div class="row" style="align-items:center;">
         <h2 style="margin:0;">Broadcast Console <span id="roleBadge" class="pill"></span></h2>
-        <button id="backHubBtn" type="button" class="sec" style="max-width:140px;">Hub</button>
+        <button id="backHubBtn" type="button" class="sec" style="max-width:220px;">Back to Home Page</button>
       </div>
       <div class="bar" id="roomStatus">Status: Mic is OFF. Turn Mic ON when ready.</div>
       <div class="bar">Room: <span id="activeRoomCode" class="mono"></span> | Partner: <span id="partnerInfo">Waiting for partner...</span></div>
@@ -197,7 +205,7 @@
       <div class="row">
         <button id="micToggleBtn" type="button" class="warn">Mic: OFF</button>
         <button id="audioToggleBtn" type="button" class="hidden">Connect Audio Room</button>
-        <button id="shareRoomLinkBtn" type="button" class="sec hidden">कॉपी मीटिंग लिंक</button>
+        <button id="shareRoomLinkBtn" type="button" class="sec hidden">Copy Meeting Link</button>
       </div>
       <div class="row">
         <button id="recBtn" type="button" class="ok" disabled>Start Recording</button>
@@ -212,7 +220,7 @@
       <div class="row">
         <button id="retryBtn" type="button" class="warn">Retry</button>
         <button id="submitDriveBtn" type="button" class="ok">Submit Recording</button>
-        <button id="reviewBackHubBtn" type="button" class="sec">Hub</button>
+        <button id="reviewBackHubBtn" type="button" class="sec">Back to Home Page</button>
       </div>
     </section>
 
@@ -227,9 +235,10 @@
 
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
     const CHUNK_MS = 240000;
-    const PROFILE_KEY = "murnova_profile_v10";
-    const HISTORY_KEY = "murnova_history_v10";
-    const REC_SEQ_KEY = "murnova_seq_v10";
+    const DB_HOLD_MS = 3500;
+    const PROFILE_KEY = "murnova_profile_v11";
+    const HISTORY_KEY = "murnova_history_v11";
+    const REC_SEQ_KEY = "murnova_seq_v11";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "guest", generatedLink = "";
@@ -281,7 +290,7 @@
 
     try {
       const saved = localStorage.getItem(PROFILE_KEY);
-      if (saved) { profile = JSON.parse(saved); $('pName').value = profile.name || ''; $('pAge').value = profile.age || ''; $('pGender').value = profile.gender || 'Male'; $('pLang').value = profile.language || 'Santhali (Ol Chiki)'; renderProfileBar(); }
+      if (saved) { profile = JSON.parse(saved); $('pName').value = profile.name || ''; $('pAge').value = profile.age || ''; $('pGender').value = profile.gender || 'Male'; $('pLang').value = profile.language || 'Santhali'; renderProfileBar(); }
     } catch (_) {}
 
     $('saveProfileBtn').onclick = () => {
@@ -302,7 +311,7 @@
     $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay').textContent); alert('Room code copied'); };
     $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay').textContent, 'host');
     $('joinRoomBtn').onclick = () => {
-      let raw = $('joinCodeInput').value.trim(); if (!raw) return alert('Room Code या Link डालें।');
+      let raw = $('joinCodeInput').value.trim(); if (!raw) return alert('Room Code डालें।');
       let role = 'guest';
       try { if (raw.startsWith('http')) { const u = new URL(raw); raw = u.searchParams.get('room') || raw; role = u.searchParams.get('role') || 'guest'; } } catch (_) {}
       openRoom(raw.toUpperCase(), role);
@@ -350,15 +359,30 @@
       });
       audioCtxGraph = new (window.AudioContext || window.webkitAudioContext)();
       const src = audioCtxGraph.createMediaStreamSource(rawMicStream);
-      const hp = audioCtxGraph.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
-      const lp = audioCtxGraph.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 14000;
+      const hp = audioCtxGraph.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120;
+      const lp = audioCtxGraph.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 13500;
+      const gate = audioCtxGraph.createGain(); gate.gain.value = 0;
       const comp = audioCtxGraph.createDynamicsCompressor();
       comp.threshold.value = -22; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.15;
       const dst = audioCtxGraph.createMediaStreamDestination();
-      src.connect(hp); hp.connect(lp); lp.connect(comp); comp.connect(dst);
+
+      const gateAnalyser = audioCtxGraph.createAnalyser(); gateAnalyser.fftSize = 256;
+      const gateBuf = new Uint8Array(gateAnalyser.frequencyBinCount);
+      src.connect(hp); hp.connect(lp); lp.connect(gateAnalyser);
+      const updateGate = () => {
+        if (!micActive || !audioCtxGraph) return;
+        gateAnalyser.getByteTimeDomainData(gateBuf);
+        let sum = 0; for (let i = 0; i < gateBuf.length; i++) { const v = (gateBuf[i] - 128) / 128; sum += v * v; }
+        const rms = Math.sqrt(sum / gateBuf.length);
+        const now = audioCtxGraph.currentTime;
+        const targetGain = rms > 0.045 ? 1 : 0.04;
+        gate.gain.setTargetAtTime(targetGain, now, 0.04);
+        requestAnimationFrame(updateGate);
+      };
+      lp.connect(gate); gate.connect(comp); comp.connect(dst);
       cleanLocalStream = dst.stream; micActive = true; hideMicOffWarning();
       $('micToggleBtn').textContent = 'Mic: ON'; $('micToggleBtn').className = 'ok';
-      startMeters(); return cleanLocalStream;
+      updateGate(); startMeters(); return cleanLocalStream;
     }
 
     $('micToggleBtn').onclick = async () => {
@@ -370,23 +394,40 @@
     function startMeters() {
       if (meterRaf) cancelAnimationFrame(meterRaf);
       meterCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const mk = s => { if (!s) return null; const a = meterCtx.createAnalyser(); a.fftSize = 256; meterCtx.createMediaStreamSource(s).connect(a); return { a, d: new Uint8Array(a.frequencyBinCount) }; };
-      const selfA = mk(cleanLocalStream), remA = mk(remoteStreamGlobal);
-      const toDb = obj => {
-        if (!obj) return { pct: 0, text: '-inf dB' };
-        obj.a.getByteTimeDomainData(obj.d);
-        let sum = 0; for (let i = 0; i < obj.d.length; i++) { const v = (obj.d[i] - 128) / 128; sum += v * v; }
-        const rms = Math.sqrt(sum / obj.d.length);
-        const db = rms > 1e-5 ? Math.round(20 * Math.log10(rms)) : null;
-        return { pct: Math.min(100, Math.round(rms * 260)), text: db !== null ? `${db} dB` : '-inf dB' };
+      const mk = s => {
+        if (!s) return null;
+        const a = meterCtx.createAnalyser(); a.fftSize = 256;
+        meterCtx.createMediaStreamSource(s).connect(a);
+        return { a, d: new Uint8Array(a.frequencyBinCount), heldDb: null, heldPct: 0, holdUntil: 0, lastUi: 0 };
       };
-      const tick = () => {
-        const s = toDb(selfA), r = toDb(remA);
-        $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = micActive ? s.text : 'OFF';
-        $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text;
+      const selfA = mk(cleanLocalStream), remA = mk(remoteStreamGlobal);
+      const tick = (now) => {
+        const step = (obj, isOn) => {
+          if (!obj || !isOn) return { pct: 0, text: isOn ? '-inf dB' : 'OFF' };
+          obj.a.getByteTimeDomainData(obj.d);
+          let sum = 0; for (let i = 0; i < obj.d.length; i++) { const v = (obj.d[i] - 128) / 128; sum += v * v; }
+          const rms = Math.sqrt(sum / obj.d.length);
+          const db = rms > 1e-5 ? Math.round(20 * Math.log10(rms)) : null;
+          const pct = Math.min(100, Math.round(rms * 260));
+          if (db !== null && (obj.heldDb === null || db >= obj.heldDb - 1 || now >= obj.holdUntil)) {
+            obj.heldDb = db; obj.heldPct = pct; obj.holdUntil = now + DB_HOLD_MS;
+          } else if (db === null && now >= obj.holdUntil) {
+            obj.heldDb = null; obj.heldPct = 0;
+          }
+          return { pct: obj.heldPct, text: obj.heldDb !== null ? `${obj.heldDb} dB` : '-inf dB' };
+        };
+        const s = step(selfA, micActive), r = step(remA, Boolean(remoteStreamGlobal));
+        if (!selfA || now - selfA.lastUi > 220) {
+          $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = s.text;
+          if (selfA) selfA.lastUi = now;
+        }
+        if (!remA || now - remA.lastUi > 220) {
+          $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text;
+          if (remA) remA.lastUi = now;
+        }
         meterRaf = requestAnimationFrame(tick);
       };
-      tick();
+      meterRaf = requestAnimationFrame(tick);
     }
           function sendPresence(payload) { try { if (presenceConn && presenceConn.open) presenceConn.send(payload); } catch (_) {} }
     function setPartnerPresent(val) { partnerPresent = val; $('partnerPresence').textContent = val ? 'connected' : 'offline'; syncAudioToggleUi(); syncHostInviteBtn(); }

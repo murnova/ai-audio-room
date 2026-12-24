@@ -364,7 +364,7 @@
     $('saveProfileBtn').onclick = () => {
       const name = ($('pName')?.value || '').trim();
       const age = Number(($('pAge')?.value || '').trim());
-      if (!name || !age) return alert('नाम और उम्र भरें।');
+      if (!name || !age) return alert('नाम और उम्र भरें। Fill your details');
       const opt = $('pLang')?.selectedOptions?.[0];
       profile = {
         name,

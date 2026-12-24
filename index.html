@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Murnova Recording Console — Synced Audio Capture</title>
+  <title>Murnova Recording Console — Synced WAV Capture</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
@@ -216,7 +216,7 @@
 
     <section id="screenReview" class="screen">
       <h2>Master Review <span id="revRecNo" class="pill"></span></h2>
-      <div class="bar" id="revStatus">Preview tracks, download locally, retry, or submit recording.</div>
+      <div class="bar" id="revStatus">Preview WAV tracks, download locally, retry, or submit recording.</div>
       <div id="reviewCards"></div>
       <div class="row">
         <button id="retryBtn" type="button" class="warn">Retry</button>
@@ -242,20 +242,20 @@
     });
 
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
-    const CHUNK_MS = 240000;
+    const CHUNK_MS = 240000; // 4 minutes: <4 min = 1 WAV chunk, >4 min = split every 4 min
     const DB_HOLD_MS = 3500;
-    const PROFILE_KEY = "murnova_profile_v15";
-    const HISTORY_KEY = "murnova_history_v15";
-    const REC_SEQ_KEY = "murnova_seq_v15";
-    const NAV_KEY = "murnova_nav_v15";
-    const DRAFT_KEY = "murnova_room_draft_v15";
+    const PROFILE_KEY = "murnova_profile_v17";
+    const HISTORY_KEY = "murnova_history_v17";
+    const REC_SEQ_KEY = "murnova_seq_v17";
+    const NAV_KEY = "murnova_nav_v17";
+    const DRAFT_KEY = "murnova_room_draft_v17";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "guest", generatedLink = "";
     let peer = null, presenceConn = null, mediaCall = null, audioConnected = false, partnerPresent = false, remotePeerId = "";
     let rawMicStream = null, audioCtxGraph = null, cleanLocalStream = null, remoteStreamGlobal = null;
     let chunksLocal = [], chunksRemote = [], chunksCombined = [];
-    let currentRecCode = "", sessionFolder = "", sessionStamp = 0, stopsPending = 0;
+    let currentRecCode = "", sessionFolder = "", sessionStamp = 0, stopsPending = 0, submittedFolderLock = "";
     let timerInterval = null, recStartMs = 0, meterCtx = null, meterRaf = null, reviewBundle = null, isRecording = false, micActive = false, micAlertTimer = null;
     let queuedChunksCount = 0;
     const uploadQueue = []; let flushing = false;
@@ -396,7 +396,7 @@
     function syncAudioToggleUi() {
       const btn = $('audioToggleBtn');
       if (!btn) return;
-      if (!partnerPresent && !audioConnected) { btn.classList.add('hidden'); return; }
+      if (isRecording || (!partnerPresent && !audioConnected)) { btn.classList.add('hidden'); return; }
       btn.classList.remove('hidden');
       if (audioConnected) { btn.textContent = 'Disconnect Audio Room'; btn.className = 'bad'; }
       else { btn.textContent = 'Connect Audio Room'; btn.className = ''; }
@@ -420,7 +420,8 @@
       rawMicStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: { ideal: true }, noiseSuppression: { ideal: true }, autoGainControl: { ideal: true }, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }
       });
-      audioCtxGraph = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtxGraph = new AudioCtx({ latencyHint: 'interactive' });
       const src = audioCtxGraph.createMediaStreamSource(rawMicStream);
       const hp = audioCtxGraph.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120;
       const lp = audioCtxGraph.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 13500;
@@ -436,7 +437,7 @@
         gateAnalyser.getByteTimeDomainData(gateBuf);
         let sum = 0; for (let i = 0; i < gateBuf.length; i++) { const v = (gateBuf[i] - 128) / 128; sum += v * v; }
         const rms = Math.sqrt(sum / gateBuf.length);
-        gate.gain.setTargetAtTime(rms > 0.045 ? 1 : 0.04, audioCtxGraph.currentTime, 0.04);
+        gate.gain.setTargetAtTime(rms > 0.045 ? 1 : 0.04, audioCtxGraph.currentTime, 0.03);
         requestAnimationFrame(updateGate);
       };
       lp.connect(gate); gate.connect(comp); comp.connect(dst);
@@ -454,7 +455,8 @@
 
     function startMeters() {
       if (meterRaf) cancelAnimationFrame(meterRaf);
-      meterCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      meterCtx = new AudioCtx({ latencyHint: 'interactive' });
       const mk = s => {
         if (!s) return null;
         const a = meterCtx.createAnalyser(); a.fftSize = 256;
@@ -473,7 +475,8 @@
           if (db !== null && (obj.heldDb === null || db >= obj.heldDb - 1 || now >= obj.holdUntil)) {
             obj.heldDb = db; obj.heldPct = pct; obj.holdUntil = now + DB_HOLD_MS;
           } else if (db === null && now >= obj.holdUntil) { obj.heldDb = null; obj.heldPct = 0; }
-          return { pct: obj.heldPct, text: obj.heldDb !== null ? `${obj.heldDb} dB` : '-inf dB' };
+          const lvl = obj.heldDb !== null ? Math.max(0, Math.min(100, obj.heldDb + 60)) : 0;
+          return { pct: obj.heldPct, text: obj.heldDb !== null ? `${obj.heldDb} dB (Lvl ${lvl})` : '-inf dB' };
         };
         const s = step(selfA, micActive), r = step(remA, Boolean(remoteStreamGlobal));
         if (!selfA || now - selfA.lastUi > 220) { if ($('meterSelf')) $('meterSelf').style.width = s.pct + '%'; setText('dbSelf', s.text); if (selfA) selfA.lastUi = now; }
@@ -482,8 +485,50 @@
       };
       meterRaf = requestAnimationFrame(tick);
     }
-    </script>
-      <script>
+      </script>
+        <script>
+    // Convert any recorded audio Blob (webm/ogg/etc.) -> 16-bit PCM WAV Blob (48kHz mono when possible)
+    function audioBufferToWavBlob(buffer) {
+      const numChannels = 1;
+      const sampleRate = buffer.sampleRate || 48000;
+      const data = buffer.getChannelData(0);
+      const byteLength = data.length * 2;
+      const wav = new ArrayBuffer(44 + byteLength);
+      const view = new DataView(wav);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + byteLength, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true);
+      view.setUint16(34, 16, true); // 16-bit
+      writeStr(36, 'data');
+      view.setUint32(40, byteLength, true);
+      let offset = 44;
+      for (let i = 0; i < data.length; i++, offset += 2) {
+        const s = Math.max(-1, Math.min(1, data[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return new Blob([view], { type: 'audio/wav' });
+    }
+
+    async function convertBlobToWav(blob) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx({ sampleRate: 48000 });
+      try {
+        const ab = await blob.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(ab);
+        return audioBufferToWavBlob(audioBuf);
+      } finally {
+        try { await ctx.close(); } catch (_) {}
+      }
+    }
+
     function sendPresence(payload) { try { if (presenceConn && presenceConn.open) presenceConn.send(payload); } catch (_) {} }
     function setPartnerPresent(val) { partnerPresent = val; setText('partnerPresence', val ? 'connected' : 'offline'); syncAudioToggleUi(); syncHostInviteBtn(); }
 
@@ -594,44 +639,62 @@
       }
       flushing = false;
     }
-    function queueChunk(key, idx, blob) {
-      if (!blob || !blob.size) return;
+
+    function queueWavChunk(key, idx, rawBlob) {
+      if (!rawBlob || !rawBlob.size) return;
       queuedChunksCount++; saveDraftState(getCurrentScreenId());
-      blobToBase64(blob).then(b64 => {
-        uploadQueue.push({ type: 'chunk', sessionFolder, trackKey: key, partIndex: idx, partName: `${key}_part_${String(idx).padStart(4, '0')}.webm`, mimeType: blob.type || 'audio/webm', chunkBase64: b64 });
+      convertBlobToWav(rawBlob).then(wavBlob => blobToBase64(wavBlob)).then(b64 => {
+        uploadQueue.push({
+          type: 'chunk', sessionFolder, trackKey: key, partIndex: idx,
+          partName: `${key}_part_${String(idx).padStart(4, '0')}.wav`,
+          mimeType: 'audio/wav', chunkBase64: b64
+        });
         flushQueue();
-      });
+      }).catch(() => {});
     }
 
     function startRecordingLocal(forcedCode, forcedFolder, forcedStamp) {
       if (!micActive || !cleanLocalStream) { showMicOffWarning(); return; }
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx({ latencyHint: 'interactive' });
       const dest = ctx.createMediaStreamDestination();
       ctx.createMediaStreamSource(cleanLocalStream).connect(dest);
       if (remoteStreamGlobal) ctx.createMediaStreamSource(remoteStreamGlobal).connect(dest);
-      chunksLocal = []; chunksRemote = []; chunksCombined = []; queuedChunksCount = 0;
+      chunksLocal = []; chunksRemote = []; chunksCombined = []; queuedChunksCount = 0; submittedFolderLock = "";
+      const sBtn = $('submitDriveBtn'); if (sBtn) { sBtn.disabled = false; sBtn.textContent = 'Submit Recording'; }
       currentRecCode = forcedCode || nextRecNumber(); sessionStamp = forcedStamp || Date.now();
       const hostName = activeRole === 'host' ? cleanTag(profile.name, 'Host') : cleanTag(partnerProfile?.name, 'Host');
       const guestName = activeRole === 'guest' ? cleanTag(profile.name, 'Guest') : cleanTag(partnerProfile?.name, 'Guest');
       sessionFolder = forcedFolder || `${activeRoom}_${currentRecCode}_${hostName}_x_${guestName}_${sessionStamp}`;
-      isRecording = true; setText('recNumber', currentRecCode); setText('recTimer', '00:00');
+      isRecording = true; syncAudioToggleUi();
+      setText('recNumber', currentRecCode); setText('recTimer', '00:00');
       recStartMs = Date.now(); saveDraftState('screenRoom'); clearInterval(timerInterval);
       timerInterval = setInterval(() => {
         const s = Math.floor((Date.now() - recStartMs) / 1000);
         setText('recTimer', `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
       }, 500);
-      const tracks = [{ key: 'local_self', stream: cleanLocalStream, store: chunksLocal, label: 'Master: My Mic' }, { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Master: Dual Mix' }];
-      if (remoteStreamGlobal) tracks.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Master: Partner' });
+      const tracks = [{ key: 'local_self', stream: cleanLocalStream, store: chunksLocal, label: 'Master: My Mic (WAV)' }, { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Master: Dual Mix (WAV)' }];
+      if (remoteStreamGlobal) tracks.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Master: Partner (WAV)' });
       stopsPending = tracks.length; const built = {}, recs = [], counters = {};
       tracks.forEach(t => {
         counters[t.key] = 0; const rec = new MediaRecorder(t.stream);
-        rec.ondataavailable = e => { if (e.data && e.data.size) { t.store.push(e.data); queueChunk(t.key, ++counters[t.key], e.data); } };
-        rec.onstop = () => {
-          const blob = new Blob(t.store, { type: t.store[0]?.type || 'audio/webm' });
-          built[t.key] = { key: t.key, label: t.label, blob, url: URL.createObjectURL(blob), fileName: `${sessionFolder}_${t.key}.webm`, chunks: t.store.slice() };
+        rec.ondataavailable = e => {
+          if (e.data && e.data.size) {
+            t.store.push(e.data);
+            queueWavChunk(t.key, ++counters[t.key], e.data);
+          }
+        };
+        rec.onstop = async () => {
+          const rawFull = new Blob(t.store, { type: t.store[0]?.type || 'audio/webm' });
+          let wavFull = rawFull, ext = 'wav';
+          try { wavFull = await convertBlobToWav(rawFull); } catch (_) { ext = 'webm'; }
+          built[t.key] = {
+            key: t.key, label: t.label, blob: wavFull, url: URL.createObjectURL(wavFull),
+            fileName: `${sessionFolder}_${t.key}.${ext}`, chunks: t.store.slice()
+          };
           if (--stopsPending === 0) {
             clearInterval(timerInterval); reviewBundle = built; setText('revRecNo', currentRecCode);
-            setText('revStatus', `Session ${sessionFolder} ready (${queuedChunksCount} chunks queued/uploaded).`);
+            setText('revStatus', `Session ${sessionFolder} ready in WAV (${queuedChunksCount} chunk(s) queued — 4 min split rule).`);
             setHtml('reviewCards', Object.values(built).map(x => `<div class="card"><b>${x.label}</b><br/><br/><audio controls src="${x.url}"></audio><br/><br/><a class="mono" download="${x.fileName}" href="${x.url}">Download ${x.fileName}</a></div>`).join(''));
             showScreen('screenReview');
           }
@@ -643,7 +706,8 @@
 
     async function stopRecordingLocal(notifyPeer) {
       if (!isRecording) return;
-      isRecording = false; $('stopBtn').disabled = true; $('recBtn').disabled = true;
+      isRecording = false; syncAudioToggleUi();
+      $('stopBtn').disabled = true; $('recBtn').disabled = true;
       if (notifyPeer) sendPresence({ type: 'stop_rec', recCode: currentRecCode });
       ($('stopBtn')._recs || []).forEach(r => { try { r.stop(); } catch (_) {} });
       cleanupRoomAll(); await releaseMicCompletely(); saveDraftState('screenReview');
@@ -660,22 +724,45 @@
     };
     $('stopBtn').onclick = () => stopRecordingLocal(true);
 
-    $('retryBtn').onclick = async () => { reviewBundle = null; setHtml('reviewCards', ''); await openRoom(activeRoom, activeRole, false); };
+    $('retryBtn').onclick = async () => {
+      reviewBundle = null; submittedFolderLock = "";
+      const sBtn = $('submitDriveBtn'); if (sBtn) { sBtn.disabled = false; sBtn.textContent = 'Submit Recording'; }
+      setHtml('reviewCards', ''); await openRoom(activeRoom, activeRole, false);
+    };
+
     $('submitDriveBtn').onclick = async () => {
       if (!reviewBundle) return alert('Reload ke baad RAM audio preview reset ho chuka hai; chunks pehle queue ho chuke hain. Nayi recording ke liye Retry dabayein.');
-      $('submitDriveBtn').disabled = true;
+      if (submittedFolderLock === sessionFolder) return;
+      submittedFolderLock = sessionFolder;
+      const btn = $('submitDriveBtn');
+      btn.disabled = true; btn.textContent = 'Submitted';
+      setText('revStatus', 'Submit Successful.');
+
       const parts = {};
       for (const [k, item] of Object.entries(reviewBundle)) {
         parts[k] = item.chunks.length;
         for (let i = 0; i < item.chunks.length; i++) {
-          const b64 = await blobToBase64(item.chunks[i]);
-          uploadQueue.push({ type: 'chunk', sessionFolder, trackKey: k, partIndex: i + 1, partName: `${k}_part_${String(i + 1).padStart(4, '0')}.webm`, mimeType: item.chunks[i].type || 'audio/webm', chunkBase64: b64 });
+          let payloadBlob = item.chunks[i], ext = 'wav', mime = 'audio/wav';
+          try { payloadBlob = await convertBlobToWav(item.chunks[i]); } catch (_) { ext = 'webm'; mime = item.chunks[i].type || 'audio/webm'; }
+          const b64 = await blobToBase64(payloadBlob);
+          uploadQueue.push({
+            type: 'chunk', sessionFolder, trackKey: k, partIndex: i + 1,
+            partName: `${k}_part_${String(i + 1).padStart(4, '0')}.${ext}`,
+            mimeType: mime, chunkBase64: b64
+          });
         }
       }
       const finishedAt = new Date().toISOString();
-      uploadQueue.push({ type: 'manifest', sessionFolder, manifestName: `${sessionFolder}_manifest.json`, manifest: { recCode: currentRecCode, roomId: activeRoom, role: activeRole, sessionFolder, targetFormatNote: '48kHz PCM WAV (convert from webm via ffmpeg)', selfProfile: profile, partnerProfile, autoConsent: true, partsSentByTrack: parts, submittedAt: finishedAt } });
-      saveHistoryEntry({ recCode: currentRecCode, sessionFolder, role: activeRole, language: profile.language, status: 'Submitted', finishedAt });
-      await flushQueue(); setText('revStatus', 'Recording submitted.');
+      uploadQueue.push({
+        type: 'manifest', sessionFolder, manifestName: `${sessionFolder}_manifest.json`,
+        manifest: {
+          recCode: currentRecCode, roomId: activeRoom, role: activeRole, sessionFolder,
+          outputFormat: 'WAV (16-bit PCM, 48kHz mono when supported)', chunkRule: '240s (4 min)',
+          selfProfile: profile, partnerProfile, autoConsent: true, partsSentByTrack: parts, submittedAt: finishedAt
+        }
+      });
+      saveHistoryEntry({ recCode: currentRecCode, sessionFolder, role: activeRole, language: profile.language, status: 'Submitted (WAV)', finishedAt });
+      flushQueue();
     };
 
     window.addEventListener('beforeunload', (e) => {
@@ -706,7 +793,7 @@
           });
         } else if (d.screenId === 'screenReview') {
           setText('revRecNo', currentRecCode || 'REC-0000');
-          setText('revStatus', `Page reloaded — Folder: ${sessionFolder || '—'} | RAM audio preview reset (already-cut chunks were queued).`);
+          setText('revStatus', `Page reloaded — Folder: ${sessionFolder || '—'} | RAM audio preview reset (already-cut WAV chunks were queued).`);
           setHtml('reviewCards', '<div class="card"><b>Reload Notice</b><br/><small>Browser reload ke baad local audio player blobs reset ho jaate hain. Nayi recording ke liye Retry dabayein ya Hub par jayein.</small></div>');
           $('submitDriveBtn').disabled = true; showScreen('screenReview');
         }

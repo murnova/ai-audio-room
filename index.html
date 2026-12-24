@@ -176,8 +176,7 @@
 
       <div class="card"><b>Recent Sessions</b><div id="prevList" style="margin-top:8px;">No local recordings saved yet.</div></div>
     </section>
-
-    <section id="screenRoom" class="screen">
+        <section id="screenRoom" class="screen">
       <div class="row" style="align-items:center;">
         <h2 style="margin:0;">Broadcast Console <span id="roleBadge" class="pill"></span></h2>
         <button id="backHubBtn" type="button" class="sec" style="max-width:220px;">Back to Home Page</button>
@@ -227,7 +226,8 @@
 
     <audio id="remoteAudioEl" autoplay playsinline></audio>
   </div>
-    <script>
+
+  <script>
     const $ = id => document.getElementById(id);
     const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     const setHtml = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
@@ -353,19 +353,19 @@
       const saved = localStorage.getItem(PROFILE_KEY);
       if (saved) {
         profile = JSON.parse(saved);
-        if ($('pName')) $('pName').value = profile.name || '';
-        if ($('pAge')) $('pAge').value = profile.age || '';
-        if ($('pGender')) $('pGender').value = profile.gender || 'Male';
-        if ($('pLang')) $('pLang').value = profile.language || 'Santhali';
+        if ($('pName'))$('pName').value = profile.name || '';
+        if ($('pAge'))$('pAge').value = profile.age || '';
+        if ($('pGender'))$('pGender').value = profile.gender || 'Male';
+        if ($('pLang'))$('pLang').value = profile.language || 'Santhali';
         renderProfileBar(); renderHistory();
       }
     } catch (_) {}
 
     $('saveProfileBtn').onclick = () => {
-      const name = ($('pName')?.value || '').trim(), age = Number($('pAge')?.value);
+      const name = ($('pName')?.value \vert{}\vert{} '').trim(), age = Number($('pAge')?.value);
       if (!name || !age) return alert('नाम और उम्र भरें।');
       const opt = $('pLang')?.selectedOptions?.[0];
-      profile = { name, age, gender: $('pGender')?.value || 'Male', language: $('pLang')?.value || 'Santhali', langCode: opt?.dataset?.code || 'GEN' };
+      profile = { name, age, gender: $('pGender')?.value \vert{}\vert{} 'Male', language:$('pLang')?.value || 'Santhali', langCode: opt?.dataset?.code || 'GEN' };
       try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {}
       renderProfileBar(); renderHistory(); resetHubGenerated(); showScreen('screenHub');
     };
@@ -374,22 +374,13 @@
       showScreen('screenOnboarding');
     };
 
-    $('genRoomBtn').onclick = () => {
-      const code = randomLangRoomCode(); generatedLink = buildInviteUrl(code, 'guest');
-      setText('genCodeDisplay', code);
-      setText('genLinkDisplay', generatedLink);
-      toggleHidden('genPanel', false);
-      saveDraftState('screenHub');
-    };
-    $('copyInviteBtn').onclick = () => { if (generatedLink) navigator.clipboard?.writeText(generatedLink); alert('Meeting link copied'); };
-    $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay')?.textContent || ''); alert('Room code copied'); };
-    $('enterHostRoomBtn').onclick = () => {
+    $('genRoomBtn').onclick = () => { const code = randomLangRoomCode(); generatedLink = buildInviteUrl(code, 'guest'); setText('genCodeDisplay', code); setText('genLinkDisplay', generatedLink); toggleHidden('genPanel', false); saveDraftState('screenHub'); };$('copyInviteBtn').onclick = () => { if (generatedLink) navigator.clipboard?.writeText(generatedLink); alert('Meeting link copied'); };
+    $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay')?.textContent \vert{}\vert{} ''); alert('Room code copied'); };$('enterHostRoomBtn').onclick = () => {
       const code = ($('genCodeDisplay')?.textContent || '').trim().toUpperCase();
       try { localStorage.setItem(HOST_CODE_KEY, code); } catch (_) {}
       openRoom(code, 'host');
     };
-    $('joinCodeInput').addEventListener('input', () => saveDraftState(getCurrentScreenId()));
-    $('joinRoomBtn').onclick = () => {
+    $('joinCodeInput').addEventListener('input', () => saveDraftState(getCurrentScreenId()));$('joinRoomBtn').onclick = () => {
       let raw = ($('joinCodeInput')?.value || '').trim(); if (!raw) return alert('Room Code डालें।');
       let role = 'guest';
       try { if (raw.startsWith('http')) { const u = new URL(raw); raw = u.searchParams.get('room') || raw; role = u.searchParams.get('role') || 'guest'; } } catch (_) {}
@@ -412,7 +403,7 @@
 
     const initParams = new URLSearchParams(location.search);
     const urlRoomCode = sanitizeJoinCode(initParams.get('room'));
-    if ($('joinCodeInput')) $('joinCodeInput').value = urlRoomCode;
+    if ($('joinCodeInput'))$('joinCodeInput').value = urlRoomCode;
 
     function syncHostInviteBtn() {
       toggleHidden('shareRoomLinkBtn', activeRole !== 'host' || Boolean(partnerPresent || audioConnected));
@@ -425,8 +416,7 @@
       if (audioConnected) { btn.textContent = 'Disconnect Audio Room'; btn.className = 'bad'; }
       else { btn.textContent = 'Connect Audio Room'; btn.className = ''; }
     }
-
-    async function releaseMicCompletely() {
+        async function releaseMicCompletely() {
       micActive = false;
       if (meterRaf) { cancelAnimationFrame(meterRaf); meterRaf = null; }
       if (meterCtx) { try { await meterCtx.close(); } catch (_) {} meterCtx = null; }
@@ -523,8 +513,7 @@
       };
       meterRaf = requestAnimationFrame(tick);
     }
-                                        </script>
-                                          <script>
+
     function audioBufferToWavBlob(buffer) {
       const numChannels = 1;
       const sampleRate = buffer.sampleRate || 48000;
@@ -710,9 +699,8 @@
         });
         flushQueue();
       }).catch(() => {});
-    }
-
-    function startRecordingLocal(forcedCode, forcedFolder, forcedStamp) {
+            }
+        function startRecordingLocal(forcedCode, forcedFolder, forcedStamp) {
       if (!micActive || !cleanLocalStream) { showMicOffWarning(); return; }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx({ latencyHint: 'interactive' });
@@ -732,8 +720,38 @@
         const s = Math.floor((Date.now() - recStartMs) / 1000);
         setText('recTimer', `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
       }, 500);
-      const tracks = [{ key: 'local_self', stream: cleanLocalStream, store: chunksLocal, label: 'Master: My Mic (WAV)' }, { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Master: Dual Mix (WAV)' }];
-      if (remoteStreamGlobal) tracks.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Master: Partner (WAV)' });
+
+      const myName = cleanTag(profile?.name, 'You');
+      const partnerName = partnerProfile?.name ? cleanTag(partnerProfile.name, 'Partner') : 'Partner';
+      const roleLabel = activeRole === 'host' ? 'Host' : 'Guest';
+      const partnerRoleLabel = activeRole === 'host' ? 'Guest' : 'Host';
+
+      const tracks = [
+        {
+          key: 'local_self',
+          stream: cleanLocalStream,
+          store: chunksLocal,
+          label: `${myName} (${roleLabel}) — Separate Recording`,
+          note: `सिर्फ़ ${myName} की आवाज़ (अलग/सेपरेट रिकॉर्डिंग)।`
+        },
+        {
+          key: 'combined_mix',
+          stream: dest.stream,
+          store: chunksCombined,
+          label: `${myName} + ${partnerName} — Combined Recording`,
+          note: `यह दोनों (${myName} और ${partnerName}) की कंबाइंड रिकॉर्डिंग है — इसे डाउनलोड करें।`
+        }
+      ];
+      if (remoteStreamGlobal) {
+        tracks.splice(1, 0, {
+          key: 'remote_partner',
+          stream: remoteStreamGlobal,
+          store: chunksRemote,
+          label: `${partnerName} (${partnerRoleLabel}) — Separate Recording`,
+          note: `सिर्फ़ ${partnerName} की आवाज़ (अलग/सेपरेट रिकॉर्डिंग)।`
+        });
+      }
+
       stopsPending = tracks.length; const built = {}, recs = [], counters = {};
       tracks.forEach(t => {
         counters[t.key] = 0; const rec = new MediaRecorder(t.stream);
@@ -748,13 +766,23 @@
           let wavFull = rawFull, ext = 'wav';
           try { wavFull = await convertBlobToWav(rawFull); } catch (_) { ext = 'webm'; }
           built[t.key] = {
-            key: t.key, label: t.label, blob: wavFull, url: URL.createObjectURL(wavFull),
+            key: t.key, label: t.label, note: t.note,
+            blob: wavFull, url: URL.createObjectURL(wavFull),
             fileName: `${sessionFolder}_${t.key}.${ext}`, chunks: t.store.slice()
           };
           if (--stopsPending === 0) {
             clearInterval(timerInterval); reviewBundle = built; setText('revRecNo', currentRecCode);
             setText('revStatus', `Session ${sessionFolder} ready in WAV (${queuedChunksCount} chunk(s) queued — 4 min split rule).`);
-            setHtml('reviewCards', Object.values(built).map(x => `<div class="card"><b>${x.label}</b><br/><br/><audio controls src="${x.url}"></audio><br/><br/><a class="mono" download="${x.fileName}" href="${x.url}">Download ${x.fileName}</a></div>`).join(''));
+            setHtml('reviewCards', Object.values(built).map(x => `
+              <div class="card">
+                <div style="font-size:15px;font-weight:800;">${x.label}</div>
+                <div style="margin-top:6px;color:var(--mut);font-size:13px;">${x.note}</div>
+                <br/>
+                <audio controls src="${x.url}"></audio>
+                <br/><br/>
+                <a class="mono" download="${x.fileName}" href="${x.url}">(Download ${x.fileName})</a>
+              </div>
+            `).join(''));
             showScreen('screenReview');
           }
         };

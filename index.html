@@ -163,13 +163,14 @@
           <div class="row"><button id="copyCodeBtn" type="button" class="sec">Copy Code</button></div>
           <div class="bar">
             <div>Room Code: <span id="genCodeDisplay" class="mono">—</span></div>
+            <div style="margin-top:6px;">Meeting Link: <span id="genLinkDisplay" class="mono">—</span></div>
           </div>
           <div class="row"><button id="enterHostRoomBtn" type="button" class="ok">Open Room</button></div>
         </div>
       </div>
 
       <div class="card">
-        <label class="big-label">Enter Your Room Code <input id="joinCodeInput" placeholder="e.g. SNT-4821" /></label>
+        <label class="big-label">Enter Your Room Code <input id="joinCodeInput" placeholder="e.g. SNT-4821" autocomplete="off" /></label>
         <div class="row"><button id="joinRoomBtn" type="button">Join Room Now</button></div>
       </div>
 
@@ -243,11 +244,11 @@
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
     const CHUNK_MS = 240000;
     const DB_HOLD_MS = 3500;
-    const PROFILE_KEY = "murnova_profile_v13";
-    const HISTORY_KEY = "murnova_history_v13";
-    const REC_SEQ_KEY = "murnova_seq_v13";
-    const NAV_KEY = "murnova_nav_v13";
-    const DRAFT_KEY = "murnova_room_draft_v13";
+    const PROFILE_KEY = "murnova_profile_v15";
+    const HISTORY_KEY = "murnova_history_v15";
+    const REC_SEQ_KEY = "murnova_seq_v15";
+    const NAV_KEY = "murnova_nav_v15";
+    const DRAFT_KEY = "murnova_room_draft_v15";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "guest", generatedLink = "";
@@ -259,6 +260,11 @@
     let queuedChunksCount = 0;
     const uploadQueue = []; let flushing = false;
 
+    const sanitizeJoinCode = v => {
+      const clean = String(v || '').trim().toUpperCase();
+      return (!clean || clean === '001') ? '' : clean;
+    };
+
     function getCurrentScreenId() {
       const el = document.querySelector('.screen.active');
       return el ? el.id : 'screenOnboarding';
@@ -268,7 +274,7 @@
       const payload = {
         screenId, activeRoom, activeRole, generatedLink,
         genCode: $('genCodeDisplay')?.textContent || '—',
-        joinInput: $('joinCodeInput')?.value || '',
+        joinInput: sanitizeJoinCode($('joinCodeInput')?.value || ''),
         partnerProfile, currentRecCode, sessionFolder, sessionStamp,
         recTimerText: $('recTimer')?.textContent || '00:00',
         wasRecording: isRecording, queuedChunksCount
@@ -322,6 +328,7 @@
     function resetHubGenerated() {
       generatedLink = "";
       setText('genCodeDisplay', '—');
+      setText('genLinkDisplay', '—');
       toggleHidden('genPanel', true);
       saveDraftState('screenHub');
     }
@@ -364,6 +371,7 @@
     $('genRoomBtn').onclick = () => {
       const code = randomLangRoomCode(); generatedLink = buildInviteUrl(code, 'guest');
       setText('genCodeDisplay', code);
+      setText('genLinkDisplay', generatedLink);
       toggleHidden('genPanel', false);
       saveDraftState('screenHub');
     };
@@ -379,7 +387,8 @@
     };
 
     const initParams = new URLSearchParams(location.search);
-    if (initParams.get('room') && $('joinCodeInput')) $('joinCodeInput').value = initParams.get('room').toUpperCase();
+    const urlRoomCode = sanitizeJoinCode(initParams.get('room'));
+    if ($('joinCodeInput')) $('joinCodeInput').value = urlRoomCode;
 
     function syncHostInviteBtn() {
       toggleHidden('shareRoomLinkBtn', activeRole !== 'host' || Boolean(partnerPresent || audioConnected));
@@ -473,8 +482,8 @@
       };
       meterRaf = requestAnimationFrame(tick);
     }
-                                             </script>
-                                               <script>
+    </script>
+      <script>
     function sendPresence(payload) { try { if (presenceConn && presenceConn.open) presenceConn.send(payload); } catch (_) {} }
     function setPartnerPresent(val) { partnerPresent = val; setText('partnerPresence', val ? 'connected' : 'offline'); syncAudioToggleUi(); syncHostInviteBtn(); }
 
@@ -679,10 +688,11 @@
         const raw = sessionStorage.getItem(NAV_KEY) || localStorage.getItem(DRAFT_KEY);
         if (!raw || !profile) return;
         const d = JSON.parse(raw);
-        if (d.joinInput && $('joinCodeInput')) $('joinCodeInput').value = d.joinInput;
+        if ($('joinCodeInput')) $('joinCodeInput').value = sanitizeJoinCode(d.joinInput);
         if (d.generatedLink && d.genCode && d.genCode !== '—') {
           generatedLink = d.generatedLink;
           setText('genCodeDisplay', d.genCode);
+          setText('genLinkDisplay', d.generatedLink);
           toggleHidden('genPanel', false);
         }
         partnerProfile = d.partnerProfile || null; currentRecCode = d.currentRecCode || '';

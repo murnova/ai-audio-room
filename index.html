@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AI Audio Room — Fixed Connect, Live Meter & Review Submit</title>
+  <title>AI Audio Room — Synced 2-Person Recorder</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 900px; margin: 16px auto; padding: 0 12px; background: #f5f7fa; color: #111; }
@@ -29,11 +29,10 @@
   </style>
 </head>
 <body>
-  <div class="bar" id="topProfile">Profile: Not set (Step 1 required)</div>
+  <div class="bar" id="topProfile">Profile: Not set</div>
 
-  <!-- STEP 1: ONBOARDING -->
   <section id="screenOnboarding" class="screen active">
-    <h2>Step 1: Speaker Profile (Host & Guest)</h2>
+    <h2>Speaker Profile</h2>
     <div class="grid">
       <label>Full Name <input id="pName" placeholder="e.g. Lita Murmu" /></label>
       <label>Age <input id="pAge" type="number" min="10" max="100" placeholder="e.g. 24" /></label>
@@ -44,642 +43,342 @@
           <option value="Other">Other</option>
         </select>
       </label>
-      <label>Language / Script
+      <label>Language
         <select id="pLang">
-          <option value="Bengali">Bengali</option>
-          <option value="Hindi">Hindi</option>
-          <option value="English">English</option>
-          <option value="Santhali (Ol Chiki)">Santhali (Ol Chiki)</option>
-          <option value="Odia">Odia</option>
-          <option value="Urdu">Urdu</option>
-          <option value="Mundari">Mundari</option>
-          <option value="Ho">Ho</option>
-          <option value="Assamese">Assamese</option>
-          <option value="Marathi">Marathi</option>
-          <option value="Maithili">Maithili</option>
-          <option value="Nepali">Nepali</option>
+          <option value="Santhali (Ol Chiki)" data-code="SNT">Santhali (Ol Chiki)</option>
+          <option value="Hindi" data-code="HND">Hindi</option>
+          <option value="Bengali" data-code="BNG">Bengali</option>
+          <option value="English" data-code="ENG">English</option>
+          <option value="Odia" data-code="ORD">Odia</option>
+          <option value="Urdu" data-code="URD">Urdu</option>
+          <option value="Mundari" data-code="MND">Mundari</option>
+          <option value="Ho" data-code="HO">Ho</option>
+          <option value="Assamese" data-code="ASM">Assamese</option>
+          <option value="Marathi" data-code="MRT">Marathi</option>
+          <option value="Maithili" data-code="MTH">Maithili</option>
+          <option value="Nepali" data-code="NPL">Nepali</option>
         </select>
       </label>
     </div>
-    <div class="row">
-      <button id="saveProfileBtn" type="button">Submit & Go to Hub</button>
-    </div>
+    <div class="row"><button id="saveProfileBtn" type="button">Submit</button></div>
   </section>
 
-  <!-- STEP 2: HUB -->
   <section id="screenHub" class="screen">
     <div class="row" style="align-items:center;">
-      <h2 style="margin:0;">Step 2: Room Hub</h2>
+      <h2 style="margin:0;">Room Hub</h2>
       <button id="editProfileBtn" type="button" class="sec" style="max-width:170px;">Edit Profile</button>
     </div>
-
     <div class="card">
-      <b>Host Authority: Auto Room Code & Invite Link Generator</b>
       <div class="row">
-        <button id="genRoomBtn" type="button">Generate Meeting Link & Room Code</button>
-        <button id="copyInviteBtn" type="button" class="sec" disabled>Copy Invite Link</button>
-        <button id="copyCodeBtn" type="button" class="sec" disabled>Copy Room Code</button>
+        <button id="genRoomBtn" type="button">Generate Link & Room Code</button>
+        <button id="copyInviteBtn" type="button" class="sec" disabled>Copy Link</button>
+        <button id="enterHostRoomBtn" type="button" disabled>Open Room</button>
       </div>
-      <div class="bar">
-        Auto Room Code: <span id="genCodeDisplay" class="mono">—</span><br/>
-        Invite Link: <span id="genLinkDisplay" class="mono">—</span>
-      </div>
-      <button id="enterHostRoomBtn" type="button" disabled>Enter Room as Host</button>
+      <div class="bar">Code: <span id="genCodeDisplay" class="mono">—</span> | Link: <span id="genLinkDisplay" class="mono">—</span></div>
     </div>
-
     <div class="card">
-      <b>Join Room (Host या Guest)</b>
-      <div class="grid">
-        <label>Room Code या Invite Link <input id="joinCodeInput" placeholder="e.g. ROOM-7K4M9P" /></label>
-        <label>Enter As
-          <select id="joinRoleSelect">
-            <option value="host">Host (Person A)</option>
-            <option value="guest">Guest (Person B)</option>
-          </select>
-        </label>
-      </div>
-      <div class="row">
-        <button id="joinRoomBtn" type="button">Join Room Now</button>
-      </div>
+      <label>Room Code / Link <input id="joinCodeInput" placeholder="e.g. SNT-4821" /></label>
+      <div class="row"><button id="joinRoomBtn" type="button">Join Room Now</button></div>
     </div>
-
-    <div class="card">
-      <b>Previous Recordings (Local Browser History)</b>
-      <div id="prevList">No local recordings saved yet.</div>
-    </div>
+    <div class="card"><b>Previous Recordings</b><div id="prevList">No local recordings saved yet.</div></div>
   </section>
 
-  <!-- STEP 3: LIVE ROOM -->
   <section id="screenRoom" class="screen">
     <div class="row" style="align-items:center;">
-      <h2 style="margin:0;">Step 3: Live Room <span id="roleBadge" class="pill"></span></h2>
-      <button id="backHubBtn" type="button" class="sec" style="max-width:150px;">Back to Hub</button>
+      <h2 style="margin:0;">Live Room <span id="roleBadge" class="pill"></span></h2>
+      <button id="backHubBtn" type="button" class="sec" style="max-width:150px;">Back</button>
     </div>
-
     <div class="bar" id="roomStatus">Status: Idle</div>
-    <div class="bar">
-      Room: <span id="activeRoomCode" class="mono"></span> |
-      Partner: <span id="partnerInfo">Waiting...</span>
-    </div>
-
+    <div class="bar">Room: <span id="activeRoomCode" class="mono"></span> | Partner: <span id="partnerInfo">Waiting...</span></div>
     <div class="live-stats">
-      <div class="card" style="margin:0;">
-        <small>Recording No.</small><br/>
-        <b id="recNumber" class="mono">REC-0000</b>
-      </div>
-      <div class="card" style="margin:0;">
-        <small>Duration</small><br/>
-        <b id="recTimer" class="mono">00:00</b>
-      </div>
-      <div class="card" style="margin:0;">
-        <small>Chunks Buffered</small><br/>
-        <b id="chunkCount" class="mono">0</b>
-      </div>
-      <div class="card" style="margin:0;">
-        <small>Audio Link State</small><br/>
-        <b id="iceState" class="mono">disconnected</b>
-      </div>
+      <div class="card" style="margin:0;"><small>Recording #</small><br/><b id="recNumber" class="mono">REC-0000</b></div>
+      <div class="card" style="margin:0;"><small>Time</small><br/><b id="recTimer" class="mono">00:00</b></div>
+      <div class="card" style="margin:0;"><small>Sync State</small><br/><b id="syncState" class="mono">idle</b></div>
+      <div class="card" style="margin:0;"><small>Link</small><br/><b id="iceState" class="mono">disconnected</b></div>
     </div>
-
     <div class="grid">
       <div class="card" style="margin:0;">
-        <small>My Mic Level (Outgoing)</small>
+        <small>My Mic: <b id="dbSelf" class="mono">-inf dB</b></small>
         <div class="meter-wrap"><div id="meterSelf" class="meter-fill"></div></div>
       </div>
       <div class="card" style="margin:0;">
-        <small>Partner Audio Level (Incoming)</small>
+        <small>Partner: <b id="dbPartner" class="mono">-inf dB</b></small>
         <div class="meter-wrap"><div id="meterPartner" class="meter-fill"></div></div>
       </div>
     </div>
-
-    <div class="grid">
-      <label>Chunk Size (sec, up to 20m)
-        <input id="chunkSec" type="number" value="30" min="10" max="120" />
-      </label>
-      <label>Target Hz Note
-        <input id="targetHz" value="16000 Hz (verify in Audacity)" />
-      </label>
-    </div>
-    <label><input type="checkbox" id="consent" /> Both speakers agreed to 3-track recording & Drive upload on submit.</label>
-
     <div class="row">
       <button id="connectMediaBtn" type="button">Connect Audio Room</button>
-      <button id="shareRoomLinkBtn" type="button" class="sec">Copy Guest Invite Link</button>
+      <button id="shareRoomLinkBtn" type="button" class="sec">Copy Link</button>
     </div>
     <div class="row">
       <button id="recBtn" type="button" disabled>Start Recording</button>
-      <button id="stopBtn" type="button" class="warn" disabled>End Recording (Review)</button>
+      <button id="stopBtn" type="button" class="warn" disabled>End Recording</button>
     </div>
   </section>
 
-  <!-- STEP 4: REVIEW, DOWNLOAD, RETRY & SUBMIT TO DRIVE -->
   <section id="screenReview" class="screen">
-    <h2>Step 4: Review Recording <span id="revRecNo" class="pill"></span></h2>
-    <div class="bar" id="revStatus">Listen to all 3 tracks. Download if needed, Retry to discard, or Submit to upload to Owner Drive.</div>
-    <div class="bar" id="qStatus">Drive Upload: 0 pending | 0 sent | 0 failed</div>
-
+    <h2>Review Recording <span id="revRecNo" class="pill"></span></h2>
+    <div class="bar" id="revStatus">Listen, Download, Retry, or Submit Recording.</div>
     <div id="reviewCards"></div>
-
     <div class="row">
-      <button id="retryBtn" type="button" class="warn">Retry (Discard & Record Again)</button>
-      <button id="submitDriveBtn" type="button" class="ok">Submit to Owner Drive</button>
-      <button id="reviewBackHubBtn" type="button" class="sec">Back to Hub</button>
+      <button id="retryBtn" type="button" class="warn">Retry</button>
+      <button id="submitDriveBtn" type="button" class="ok">Submit Recording</button>
+      <button id="reviewBackHubBtn" type="button" class="sec">Back</button>
     </div>
   </section>
 
-  <!-- Hidden audio sink for reliable mobile playback -->
   <audio id="remoteAudioEl" autoplay playsinline></audio>
-
-  <script>
-    const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbwbAQB-3n7lVerJwmnYkx6yXDAzKeUAivde7lFyK2ztEzXXc6Tn7gRaZ4OEhB4fUDy-CQ/exec";
-    const PROFILE_KEY = "bizera_speaker_profile_v3";
-    const HISTORY_KEY = "bizera_prev_sessions_v3";
-    const REC_SEQ_KEY = "bizera_rec_seq_v3";
-
-    const RTC_CONFIG = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:global.stun.twilio.com:3478" }
-      ]
-    };
+    <script>
+    const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
+    const CHUNK_MS = 240000;
+    const PROFILE_KEY = "bizera_speaker_profile_v5";
+    const HISTORY_KEY = "bizera_prev_sessions_v5";
+    const REC_SEQ_KEY = "bizera_rec_seq_v5";
+    const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
     const $ = id => document.getElementById(id);
-    let profile = null, partnerProfile = null;
-    let activeRoom = "", activeRole = "host", generatedLink = "";
-    let peer, mediaCall, dataConn, localStream, remoteStreamGlobal;
-    let recLocal, recRemote, recCombined;
+    let profile = null, partnerProfile = null, activeRoom = "", activeRole = "host", generatedLink = "";
+    let peer, mediaCall, dataConn, rawMicStream, cleanLocalStream, remoteStreamGlobal;
     let chunksLocal = [], chunksRemote = [], chunksCombined = [];
-    let currentRecCode = "", sessionFolder = "", sessionStamp = 0;
-    let stopsPending = 0, totalBufferedChunks = 0;
-    let timerInterval = null, recStartMs = 0, meterCtx = null, meterRaf = null;
-    let reviewBundle = null;
+    let currentRecCode = "", sessionFolder = "", sessionStamp = 0, stopsPending = 0;
+    let timerInterval = null, recStartMs = 0, meterCtx = null, meterRaf = null, reviewBundle = null, isRecording = false;
+    const uploadQueue = []; let flushing = false;
 
-    const queue = [];
-    let uploading = false, sentCount = 0, failCount = 0;
+    const showScreen = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+    const nextRecNumber = () => { const n = Number(localStorage.getItem(REC_SEQ_KEY) || '0') + 1; localStorage.setItem(REC_SEQ_KEY, String(n)); return 'REC-' + String(n).padStart(4, '0'); };
+    const renderProfileBar = () => { $('topProfile').textContent = profile ? `${profile.name} | ${profile.age} | ${profile.gender} | ${profile.language}` : 'Profile: Not set'; };
+    const buildInviteUrl = (room, role = 'guest') => { const u = new URL(location.href); u.searchParams.set('room', room); u.searchParams.set('role', role); return u.toString(); };
+    const cleanTag = (v, f = "Unknown") => String(v || f).trim().replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, "_").slice(0, 40) || f;
 
-    function showScreen(id) {
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      $(id).classList.add('active');
-    }
-
-    function nextRecNumber() {
-      const n = (Number(localStorage.getItem(REC_SEQ_KEY) || '0') + 1);
-      localStorage.setItem(REC_SEQ_KEY, String(n));
-      return 'REC-' + String(n).padStart(4, '0');
-    }
-
-    function renderProfileBar() {
-      $('topProfile').textContent = profile
-        ? `Profile: ${profile.name} | Age ${profile.age} | ${profile.gender} | ${profile.language}`
-        : 'Profile: Not set (Step 1 required)';
-    }
-
-    function randomRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let code = 'ROOM-';
-      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-      return code;
-    }
-
-    function buildInviteUrl(room, role = 'guest') {
-      const u = new URL(location.href);
-      u.searchParams.set('room', room);
-      u.searchParams.set('role', role);
-      return u.toString();
+    function randomLangRoomCode() {
+      const opt = $('pLang').selectedOptions[0];
+      const prefix = (opt?.dataset?.code || profile?.langCode || 'GEN').toUpperCase();
+      const num = Math.floor(1000 + Math.random() * 9000);
+      return `${prefix}-${num}`;
     }
 
     function saveHistoryEntry(entry) {
       const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-      list.unshift(entry);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
-      renderHistory();
+      list.unshift(entry); localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30))); renderHistory();
     }
-
     function renderHistory() {
       const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-      if (!list.length) { $('prevList').textContent = 'No local recordings saved yet.'; return; }
-      $('prevList').innerHTML = list.map(item => `
-        <div class="card">
-          <b>${item.recCode}</b> — <span class="mono">${item.sessionFolder}</span> <span class="pill">${item.role.toUpperCase()}</span><br/>
-          <small>${item.language} | Status: ${item.status} | ${item.finishedAt}</small>
-        </div>
-      `).join('');
+      $('prevList').innerHTML = list.length ? list.map(i => `<div class="card"><b>${i.recCode}</b> <span class="mono">${i.sessionFolder}</span> <span class="pill">${i.role.toUpperCase()}</span><br/><small>${i.language} | ${i.status}</small></div>`).join('') : 'No local recordings saved yet.';
     }
 
     const savedProfile = localStorage.getItem(PROFILE_KEY);
-    if (savedProfile) {
-      profile = JSON.parse(savedProfile);
-      $('pName').value = profile.name || '';
-      $('pAge').value = profile.age || '';
-      $('pGender').value = profile.gender || 'Male';
-      $('pLang').value = profile.language || 'Hindi';
-      renderProfileBar();
-    }
+    if (savedProfile) { profile = JSON.parse(savedProfile); $('pName').value = profile.name || ''; $('pAge').value = profile.age || ''; $('pGender').value = profile.gender || 'Male'; $('pLang').value = profile.language || 'Santhali (Ol Chiki)'; renderProfileBar(); }
 
     $('saveProfileBtn').onclick = () => {
-      const name = $('pName').value.trim();
-      const age = Number($('pAge').value);
+      const name = $('pName').value.trim(), age = Number($('pAge').value);
       if (!name || !age) return alert('नाम और उम्र भरें।');
-      profile = { name, age, gender: $('pGender').value, language: $('pLang').value };
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-      renderProfileBar();
-      renderHistory();
-      showScreen('screenHub');
+      const opt = $('pLang').selectedOptions[0];
+      profile = { name, age, gender: $('pGender').value, language: $('pLang').value, langCode: opt?.dataset?.code || 'GEN' };
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); renderProfileBar(); renderHistory(); showScreen('screenHub');
     };
-
     $('editProfileBtn').onclick = () => showScreen('screenOnboarding');
 
     $('genRoomBtn').onclick = () => {
-      const code = randomRoomCode();
-      generatedLink = buildInviteUrl(code, 'guest');
-      $('genCodeDisplay').textContent = code;
-      $('genLinkDisplay').textContent = generatedLink;
-      $('copyInviteBtn').disabled = false;
-      $('copyCodeBtn').disabled = false;
-      $('enterHostRoomBtn').disabled = false;
+      const code = randomLangRoomCode(); generatedLink = buildInviteUrl(code, 'guest');
+      $('genCodeDisplay').textContent = code; $('genLinkDisplay').textContent = generatedLink;
+      $('copyInviteBtn').disabled = false; $('enterHostRoomBtn').disabled = false;
     };
-
-    $('copyInviteBtn').onclick = () => { navigator.clipboard?.writeText(generatedLink); alert('Invite Link copied'); };
-    $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay').textContent); alert('Room Code copied'); };
+    $('copyInviteBtn').onclick = () => { navigator.clipboard?.writeText(generatedLink); alert('Link copied'); };
     $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay').textContent, 'host');
-
     $('joinRoomBtn').onclick = () => {
-      let raw = $('joinCodeInput').value.trim();
-      if (!raw) return alert('Room Code या Link डालें।');
-      let role = $('joinRoleSelect').value;
-      try {
-        if (raw.startsWith('http')) {
-          const u = new URL(raw);
-          raw = u.searchParams.get('room') || raw;
-          if (u.searchParams.get('role')) role = u.searchParams.get('role');
-        }
-      } catch (_) {}
+      let raw = $('joinCodeInput').value.trim(); if (!raw) return alert('Room Code या Link डालें।');
+      let role = 'guest';
+      try { if (raw.startsWith('http')) { const u = new URL(raw); raw = u.searchParams.get('room') || raw; role = u.searchParams.get('role') || 'guest'; } } catch (_) {}
       openRoom(raw.toUpperCase(), role);
     };
 
     function openRoom(code, role) {
       if (!profile) { alert('पहले Profile submit करें।'); showScreen('screenOnboarding'); return; }
-      activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
-      activeRole = role === 'guest' ? 'guest' : 'host';
-      $('activeRoomCode').textContent = activeRoom;
-      $('roleBadge').textContent = activeRole.toUpperCase();
-      $('partnerInfo').textContent = 'Waiting...';
-      $('recBtn').disabled = true;
-      $('stopBtn').disabled = true;
-      $('iceState').textContent = 'idle';
-      $('roomStatus').textContent = 'Status: Tap "Connect Audio Room" to start.';
+      activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase(); activeRole = role === 'host' ? 'host' : 'guest';
+      partnerProfile = null; $('activeRoomCode').textContent = activeRoom; $('roleBadge').textContent = activeRole.toUpperCase();
+      $('partnerInfo').textContent = 'Waiting...'; $('recBtn').disabled = true; $('stopBtn').disabled = true;
+      $('iceState').textContent = 'idle'; $('syncState').textContent = 'idle'; $('roomStatus').textContent = 'Status: Tap Connect Audio Room.';
       showScreen('screenRoom');
     }
 
-    $('backHubBtn').onclick = () => { cleanupPeer(); showScreen('screenHub'); };
+    $('backHubBtn').onclick = () => { disconnectAudioLink(); showScreen('screenHub'); };
     $('reviewBackHubBtn').onclick = () => showScreen('screenHub');
-    $('shareRoomLinkBtn').onclick = () => { navigator.clipboard?.writeText(buildInviteUrl(activeRoom, 'guest')); alert('Guest link copied'); };
+    $('shareRoomLinkBtn').onclick = () => { navigator.clipboard?.writeText(buildInviteUrl(activeRoom, 'guest')); alert('Link copied'); };
 
     const initParams = new URLSearchParams(location.search);
-    if (initParams.get('room')) {
-      $('joinCodeInput').value = initParams.get('room').toUpperCase();
-      if (initParams.get('role')) $('joinRoleSelect').value = initParams.get('role');
-    }
+    if (initParams.get('room')) $('joinCodeInput').value = initParams.get('room').toUpperCase();
 
-    function cleanupPeer() {
+    function disconnectAudioLink() {
       if (mediaCall) { try { mediaCall.close(); } catch (_) {} mediaCall = null; }
       if (dataConn) { try { dataConn.close(); } catch (_) {} dataConn = null; }
       if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
-      remoteStreamGlobal = null;
+      const el = $('remoteAudioEl'); el.pause(); el.srcObject = null; remoteStreamGlobal = null;
+      $('iceState').textContent = 'disconnected';
     }
 
-    async function getMic() {
-      if (localStream) return localStream;
-      localStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      });
-      return localStream;
+    async function getCleanMic() {
+      if (cleanLocalStream) return cleanLocalStream;
+      rawMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ctx.createMediaStreamSource(rawMicStream);
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 95;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4;
+      const dst = ctx.createMediaStreamDestination();
+      src.connect(hp); hp.connect(comp); comp.connect(dst);
+      cleanLocalStream = dst.stream;
+      return cleanLocalStream;
     }
 
     function startMeters() {
       if (meterRaf) cancelAnimationFrame(meterRaf);
       meterCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const makeAnalyser = (stream) => {
-        if (!stream) return null;
-        const src = meterCtx.createMediaStreamSource(stream);
-        const an = meterCtx.createAnalyser();
-        an.fftSize = 256;
-        src.connect(an);
-        return { an, data: new Uint8Array(an.frequencyBinCount) };
+      const mk = s => { if (!s) return null; const a = meterCtx.createAnalyser(); a.fftSize = 256; meterCtx.createMediaStreamSource(s).connect(a); return { a, d: new Uint8Array(a.frequencyBinCount) }; };
+      const selfA = mk(cleanLocalStream), remA = mk(remoteStreamGlobal);
+      const toDb = obj => {
+        if (!obj) return { pct: 0, text: '-inf dB' };
+        obj.a.getByteTimeDomainData(obj.d);
+        let sum = 0; for (let i = 0; i < obj.d.length; i++) { const v = (obj.d[i] - 128) / 128; sum += v * v; }
+        const rms = Math.sqrt(sum / obj.d.length);
+        const db = rms > 1e-5 ? (20 * Math.log10(rms)).toFixed(1) : '-inf';
+        return { pct: Math.min(100, Math.round(rms * 260)), text: `${db} dB` };
       };
-      const aSelf = makeAnalyser(localStream);
-      const aRemote = makeAnalyser(remoteStreamGlobal);
-
       const tick = () => {
-        const lvl = (obj) => {
-          if (!obj) return 0;
-          obj.an.getByteFrequencyData(obj.data);
-          let sum = 0;
-          for (let i = 0; i < obj.data.length; i++) sum += obj.data[i];
-          return Math.min(100, Math.round((sum / obj.data.length / 255) * 180));
-        };
-        $('meterSelf').style.width = lvl(aSelf) + '%';
-        $('meterPartner').style.width = lvl(aRemote) + '%';
+        const s = toDb(selfA), r = toDb(remA);
+        $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = s.text;
+        $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text;
         meterRaf = requestAnimationFrame(tick);
       };
       tick();
     }
 
+    function sendSync(payload) { try { if (dataConn && dataConn.open) dataConn.send(payload); } catch (_) {} }
+
     function wireDataConn(conn) {
       dataConn = conn;
       conn.on('open', () => conn.send({ type: 'profile', profile }));
       conn.on('data', msg => {
-        if (msg && msg.type === 'profile') {
-          partnerProfile = msg.profile;
-          $('partnerInfo').textContent = `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.gender}, ${partnerProfile.language})`;
-        }
+        if (!msg) return;
+        if (msg.type === 'profile') { partnerProfile = msg.profile; $('partnerInfo').textContent = `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})`; }
+        if (msg.type === 'start_rec' && !isRecording) startRecordingLocal(msg.recCode, msg.folder, msg.stamp);
+        if (msg.type === 'stop_rec' && isRecording) stopRecordingLocal(false);
       });
     }
 
     function attachRemoteStream(stream) {
       remoteStreamGlobal = stream;
-      const el = $('remoteAudioEl');
-      el.srcObject = stream;
-      el.play().catch(() => {});
-      $('recBtn').disabled = false;
-      $('roomStatus').textContent = 'Status: Connected! Audio live — Ready for recording.';
-      startMeters();
-    }
-
-    function hookPeerConnectionState(call) {
-      const pc = call?.peerConnection;
-      if (!pc) return;
-      const sync = () => {
-        $('iceState').textContent = pc.iceConnectionState || pc.connectionState || 'connected';
-        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
-          $('recBtn').disabled = false;
-        }
-      };
-      pc.addEventListener('iceconnectionstatechange', sync);
-      pc.addEventListener('connectionstatechange', sync);
-      sync();
+      const el = $('remoteAudioEl'); el.srcObject = stream; el.play().catch(() => {});
+      $('recBtn').disabled = false; $('roomStatus').textContent = 'Status: Connected.'; startMeters();
     }
 
     $('connectMediaBtn').onclick = async () => {
       try {
-        $('roomStatus').textContent = 'Status: Requesting microphone & connecting...';
-        const stream = await getMic();
-        startMeters();
-
-        const basePeerId = 'biz-room-' + activeRoom.toLowerCase();
-        const myPeerId = activeRole === 'host'
-          ? basePeerId
-          : basePeerId + '-g-' + Math.floor(Math.random() * 99999);
-
-        cleanupPeer();
-        peer = new Peer(myPeerId, { config: RTC_CONFIG });
-
+        const stream = await getCleanMic(); startMeters();
+        const baseId = 'biz-room-' + activeRoom.toLowerCase();
+        const myId = activeRole === 'host' ? baseId : baseId + '-g-' + Math.floor(Math.random() * 99999);
+        disconnectAudioLink(); peer = new Peer(myId, { config: RTC_CONFIG });
         peer.on('open', id => {
-          $('roomStatus').textContent = 'Status: Signaling open (' + id + '). Waiting for partner...';
+          $('roomStatus').textContent = 'Status: Waiting for partner (' + id + ')';
           if (activeRole === 'host') {
             peer.on('connection', wireDataConn);
-            peer.on('call', incoming => {
-              mediaCall = incoming;
-              incoming.answer(stream);
-              hookPeerConnectionState(incoming);
-              incoming.on('stream', attachRemoteStream);
-            });
+            peer.on('call', call => { mediaCall = call; call.answer(stream); call.on('stream', attachRemoteStream); call.peerConnection?.addEventListener('iceconnectionstatechange', () => $('iceState').textContent = call.peerConnection.iceConnectionState); });
           } else {
-            const conn = peer.connect(basePeerId, { reliable: true });
-            wireDataConn(conn);
-            const call = peer.call(basePeerId, stream);
-            mediaCall = call;
-            hookPeerConnectionState(call);
-            call.on('stream', attachRemoteStream);
+            wireDataConn(peer.connect(baseId, { reliable: true }));
+            const call = peer.call(baseId, stream); mediaCall = call; call.on('stream', attachRemoteStream);
+            call.peerConnection?.addEventListener('iceconnectionstatechange', () => $('iceState').textContent = call.peerConnection.iceConnectionState);
           }
         });
-
-        peer.on('disconnected', () => {
-          $('roomStatus').textContent = 'Status: Signaling disconnected — reconnecting...';
-          peer.reconnect();
-        });
-        peer.on('error', err => {
-          $('roomStatus').textContent = 'Status: Peer error (' + err.type + '). Retry Connect.';
-          // Allow standalone fallback only if user explicitly wants, but keep warning clear
-        });
-      } catch (e) {
-        $('roomStatus').textContent = 'Status: Mic/Connect failed - ' + e.message;
-      }
+        peer.on('error', e => $('roomStatus').textContent = 'Status: Peer error - ' + e.type);
+      } catch (e) { $('roomStatus').textContent = 'Status: Mic failed - ' + e.message; }
     };
 
-    function formatDuration(sec) {
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${m}:${s}`;
+    const blobToBase64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+    async function flushQueue() {
+      if (flushing || !UPLOAD_URL.startsWith('https://')) return; flushing = true;
+      while (uploadQueue.length) {
+        const item = uploadQueue[0];
+        try { await fetch(UPLOAD_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) }); uploadQueue.shift(); }
+        catch (_) { await new Promise(r => setTimeout(r, 2000)); break; }
+      }
+      flushing = false;
+    }
+    function queueChunk(key, idx, blob) {
+      if (!blob || !blob.size) return;
+      blobToBase64(blob).then(b64 => {
+        uploadQueue.push({ type: 'chunk', sessionFolder, trackKey: key, partIndex: idx, partName: `${key}_part_${String(idx).padStart(4, '0')}.webm`, mimeType: blob.type || 'audio/webm', chunkBase64: b64 });
+        flushQueue();
+      });
     }
 
-    $('recBtn').onclick = () => {
-      if (!$('consent').checked) return alert('Consent tick करें।');
-      if (!localStream) return alert('पहले Connect Audio Room दबाएं।');
-      const timesliceMs = Math.max(10, Math.min(120, Number($('chunkSec').value) || 30)) * 1000;
+    function startRecordingLocal(forcedCode, forcedFolder, forcedStamp) {
+      if (!cleanLocalStream) return;
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const dest = ctx.createMediaStreamDestination();
-      ctx.createMediaStreamSource(localStream).connect(dest);
+      ctx.createMediaStreamSource(cleanLocalStream).connect(dest);
       if (remoteStreamGlobal) ctx.createMediaStreamSource(remoteStreamGlobal).connect(dest);
 
       chunksLocal = []; chunksRemote = []; chunksCombined = [];
-      totalBufferedChunks = 0;
-      currentRecCode = nextRecNumber();
-      sessionStamp = Date.now();
-      sessionFolder = `${activeRoom}_${currentRecCode}_${activeRole}_${sessionStamp}`;
+      currentRecCode = forcedCode || nextRecNumber();
+      sessionStamp = forcedStamp || Date.now();
+      const hostName = activeRole === 'host' ? cleanTag(profile.name, 'Host') : cleanTag(partnerProfile?.name, 'Host');
+      const guestName = activeRole === 'guest' ? cleanTag(profile.name, 'Guest') : cleanTag(partnerProfile?.name, 'Guest');
+      sessionFolder = forcedFolder || `${activeRoom}_${currentRecCode}_${hostName}_x_${guestName}_${sessionStamp}`;
 
-      $('recNumber').textContent = currentRecCode;
-      $('chunkCount').textContent = '0';
-      $('recTimer').textContent = '00:00';
-      recStartMs = Date.now();
-      clearInterval(timerInterval);
-      timerInterval = setInterval(() => {
-        $('recTimer').textContent = formatDuration(Math.floor((Date.now() - recStartMs) / 1000));
-      }, 500);
+      isRecording = true; $('syncState').textContent = 'recording'; $('recNumber').textContent = currentRecCode; $('recTimer').textContent = '00:00';
+      recStartMs = Date.now(); clearInterval(timerInterval);
+      timerInterval = setInterval(() => { const s = Math.floor((Date.now() - recStartMs) / 1000); $('recTimer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 500);
 
-      const tracksToRecord = [
-        { key: 'local_self', stream: localStream, store: chunksLocal, label: 'Separate: My Mic' },
-        { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Combined: A + B Mix' }
-      ];
-      if (remoteStreamGlobal) {
-        tracksToRecord.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Separate: Partner Audio' });
-      }
+      const tracks = [{ key: 'local_self', stream: cleanLocalStream, store: chunksLocal, label: 'Separate: My Mic' }, { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Combined: Mix' }];
+      if (remoteStreamGlobal) tracks.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Separate: Partner' });
+      stopsPending = tracks.length; const built = {}, recs = [], counters = {};
 
-      stopsPending = tracksToRecord.length;
-      const built = {};
-      const recorders = [];
-
-      tracksToRecord.forEach(t => {
-        const rec = new MediaRecorder(t.stream);
-        rec.ondataavailable = e => {
-          if (e.data && e.data.size) {
-            t.store.push(e.data);
-            totalBufferedChunks++;
-            $('chunkCount').textContent = String(totalBufferedChunks);
-          }
-        };
+      tracks.forEach(t => {
+        counters[t.key] = 0; const rec = new MediaRecorder(t.stream);
+        rec.ondataavailable = e => { if (e.data && e.data.size) { t.store.push(e.data); queueChunk(t.key, ++counters[t.key], e.data); } };
         rec.onstop = () => {
-          const mime = t.store[0]?.type || 'audio/webm';
-          const blob = new Blob(t.store, { type: mime });
-          built[t.key] = {
-            key: t.key,
-            label: t.label,
-            blob,
-            url: URL.createObjectURL(blob),
-            fileName: `${sessionFolder}_${t.key}.webm`,
-            chunks: t.store.slice()
-          };
-          stopsPending--;
-          if (stopsPending === 0) {
-            clearInterval(timerInterval);
-            openReviewScreen(built);
-          }
+          const blob = new Blob(t.store, { type: t.store[0]?.type || 'audio/webm' });
+          built[t.key] = { key: t.key, label: t.label, blob, url: URL.createObjectURL(blob), fileName: `${sessionFolder}_${t.key}.webm`, chunks: t.store.slice() };
+          if (--stopsPending === 0) { clearInterval(timerInterval); reviewBundle = built; $('revRecNo').textContent = currentRecCode; $('reviewCards').innerHTML = Object.values(built).map(x => `<div class="card"><b>${x.label}</b><br/><br/><audio controls src="${x.url}"></audio><br/><br/><a download="${x.fileName}" href="${x.url}">Download ${x.fileName}</a></div>`).join(''); showScreen('screenReview'); }
         };
-        rec.start(timesliceMs);
-        recorders.push(rec);
+        rec.start(CHUNK_MS); recs.push(rec);
       });
-
-      $('stopBtn')._recorders = recorders;
-      $('recBtn').disabled = true;
-      $('stopBtn').disabled = false;
-      $('roomStatus').textContent = `Status: Recording ${currentRecCode} (${tracksToRecord.length} tracks)...`;
-    };
-
-    $('stopBtn').onclick = () => {
-      const recs = $('stopBtn')._recorders || [];
-      recs.forEach(r => { try { r.stop(); } catch (_) {} });
-      $('stopBtn').disabled = true;
-      $('recBtn').disabled = false;
-      $('roomStatus').textContent = 'Status: Stopping & preparing Review screen...';
-    };
-
-    function openReviewScreen(built) {
-      reviewBundle = built;
-      $('revRecNo').textContent = currentRecCode;
-      $('revStatus').textContent = 'Recording finished. Listen, Download, Retry, or Submit to Owner Drive.';
-      $('submitDriveBtn').disabled = false;
-      updateQ();
-
-      const keys = ['local_self', 'remote_partner', 'combined_mix'].filter(k => built[k]);
-      $('reviewCards').innerHTML = keys.map(k => {
-        const item = built[k];
-        return `
-          <div class="card">
-            <b>${item.label}</b> (${item.chunks.length} chunks)<br/><br/>
-            <audio controls src="${item.url}"></audio><br/><br/>
-            <a download="${item.fileName}" href="${item.url}">Download ${item.fileName}</a>
-          </div>
-        `;
-      }).join('');
-      showScreen('screenReview');
+      $('stopBtn')._recs = recs; $('recBtn').disabled = true; $('stopBtn').disabled = false; $('roomStatus').textContent = 'Status: Recording synced...';
     }
 
-    $('retryBtn').onclick = () => {
-      reviewBundle = null;
-      $('reviewCards').innerHTML = '';
-      $('roomStatus').textContent = 'Status: Discarded previous recording. Ready to Retry.';
-      showScreen('screenRoom');
+    function stopRecordingLocal(notifyPeer) {
+      if (!isRecording) return;
+      isRecording = false; $('syncState').textContent = 'ended'; $('stopBtn').disabled = true; $('recBtn').disabled = false;
+      if (notifyPeer) sendSync({ type: 'stop_rec', recCode: currentRecCode });
+      ($('stopBtn')._recs || []).forEach(r => { try { r.stop(); } catch (_) {} });
+      disconnectAudioLink();
+    }
+
+    $('recBtn').onclick = () => {
+      if (!cleanLocalStream) return alert('पहले Connect Audio Room दबाएं।');
+      const code = nextRecNumber(), stamp = Date.now();
+      const hostName = activeRole === 'host' ? cleanTag(profile.name, 'Host') : cleanTag(partnerProfile?.name, 'Host');
+      const guestName = activeRole === 'guest' ? cleanTag(profile.name, 'Guest') : cleanTag(partnerProfile?.name, 'Guest');
+      const folder = `${activeRoom}_${code}_${hostName}_x_${guestName}_${stamp}`;
+      sendSync({ type: 'start_rec', recCode: code, folder, stamp });
+      startRecordingLocal(code, folder, stamp);
     };
+    $('stopBtn').onclick = () => stopRecordingLocal(true);
 
-    const updateQ = () => $('qStatus').textContent =
-      `Drive Upload: ${queue.length} pending | ${sentCount} sent | ${failCount} failed`;
-
-    function blobToBase64(blob) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result.split(',')[1]);
-        r.onerror = reject;
-        r.readAsDataURL(blob);
-      });
-    }
-
-    async function pumpQueue() {
-      if (uploading || !UPLOAD_URL.startsWith('https://')) return;
-      uploading = true;
-      while (queue.length > 0) {
-        const item = queue[0];
-        updateQ();
-        try {
-          await fetch(UPLOAD_URL, {
-            method: 'POST', mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(item.payload)
-          });
-          queue.shift(); sentCount++; updateQ();
-        } catch (e) {
-          item.retries = (item.retries || 0) + 1;
-          if (item.retries >= 3) { queue.shift(); failCount++; updateQ(); }
-          else await new Promise(r => setTimeout(r, 2000));
-        }
-      }
-      uploading = false;
-      $('revStatus').textContent = failCount === 0
-        ? 'Submitted! All chunks & manifest sent to Owner Drive (verify folder).'
-        : 'Completed with some failed chunks; verify Drive folder.';
-    }
-
+    $('retryBtn').onclick = () => { reviewBundle = null; $('reviewCards').innerHTML = ''; showScreen('screenRoom'); };
     $('submitDriveBtn').onclick = async () => {
-      if (!reviewBundle) return;
-      $('submitDriveBtn').disabled = true;
-      sentCount = 0; failCount = 0; queue.length = 0;
-      updateQ();
-      $('revStatus').textContent = 'Uploading chunks to Owner Drive...';
-
-      const partsSummary = {};
-      for (const [key, item] of Object.entries(reviewBundle)) {
-        partsSummary[key] = item.chunks.length;
+      if (!reviewBundle) return; $('submitDriveBtn').disabled = true;
+      const parts = {};
+      for (const [k, item] of Object.entries(reviewBundle)) {
+        parts[k] = item.chunks.length;
         for (let i = 0; i < item.chunks.length; i++) {
           const b64 = await blobToBase64(item.chunks[i]);
-          queue.push({
-            retries: 0,
-            payload: {
-              type: 'chunk',
-              sessionFolder,
-              trackKey: key,
-              partIndex: i + 1,
-              partName: `${key}_part_${String(i + 1).padStart(4, '0')}.webm`,
-              mimeType: item.chunks[i].type || 'audio/webm',
-              chunkBase64: b64
-            }
-          });
+          uploadQueue.push({ type: 'chunk', sessionFolder, trackKey: k, partIndex: i + 1, partName: `${k}_part_${String(i + 1).padStart(4, '0')}.webm`, mimeType: item.chunks[i].type || 'audio/webm', chunkBase64: b64 });
         }
       }
-
       const finishedAt = new Date().toISOString();
-      queue.push({
-        retries: 0,
-        payload: {
-          type: 'manifest',
-          sessionFolder,
-          manifestName: `${sessionFolder}_manifest.json`,
-          manifest: {
-            recCode: currentRecCode,
-            roomId: activeRoom,
-            role: activeRole,
-            sessionFolder,
-            targetHzNote: $('targetHz').value.trim(),
-            selfProfile: profile,
-            partnerProfile,
-            consent: $('consent').checked,
-            partsSentByTrack: partsSummary,
-            submittedAt: finishedAt
-          }
-        }
-      });
-
-      saveHistoryEntry({
-        recCode: currentRecCode,
-        sessionFolder,
-        role: activeRole,
-        language: profile.language,
-        status: 'Submitted',
-        finishedAt
-      });
-
-      pumpQueue();
+      uploadQueue.push({ type: 'manifest', sessionFolder, manifestName: `${sessionFolder}_manifest.json`, manifest: { recCode: currentRecCode, roomId: activeRoom, role: activeRole, sessionFolder, targetFormatNote: '48kHz PCM WAV (convert from webm via ffmpeg)', selfProfile: profile, partnerProfile, autoConsent: true, partsSentByTrack: parts, submittedAt: finishedAt } });
+      saveHistoryEntry({ recCode: currentRecCode, sessionFolder, role: activeRole, language: profile.language, status: 'Submitted', finishedAt });
+      await flushQueue(); $('revStatus').textContent = 'Recording submitted.';
     };
   </script>
 </body>
 </html>
-      

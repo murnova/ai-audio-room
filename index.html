@@ -31,6 +31,7 @@
 </head>
 <body>
   <div class="bar" id="topProfile">Profile: Not set</div>
+  <div class="bar hidden" id="errBox" style="background:#fee2e2;color:#991b1b;"></div>
 
   <section id="screenOnboarding" class="screen active">
     <h2>Speaker Profile</h2>
@@ -131,14 +132,19 @@
 
   <audio id="remoteAudioEl" autoplay playsinline></audio>
     <script>
+    const $ = id => document.getElementById(id);
+    window.addEventListener('error', e => {
+      const b = $('errBox');
+      if (b) { b.textContent = 'JS Error: ' + (e.message || e.type); b.classList.remove('hidden'); }
+    });
+
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
     const CHUNK_MS = 240000;
-    const PROFILE_KEY = "bizera_speaker_profile_v6";
-    const HISTORY_KEY = "bizera_prev_sessions_v6";
-    const REC_SEQ_KEY = "bizera_rec_seq_v6";
+    const PROFILE_KEY = "bizera_speaker_profile_v7";
+    const HISTORY_KEY = "bizera_prev_sessions_v7";
+    const REC_SEQ_KEY = "bizera_rec_seq_v7";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
-    const $ = id => document.getElementById(id);
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "host", generatedLink = "";
     let peer, mediaCall, dataConn, rawMicStream, cleanLocalStream, remoteStreamGlobal;
     let chunksLocal = [], chunksRemote = [], chunksCombined = [];
@@ -159,7 +165,9 @@
     }
     function resetGeneratedUi() {
       generatedLink = ""; $('genCodeDisplay').textContent = "—"; $('genLinkDisplay').textContent = "—";
-      $('copyInviteBtn').disabled = true; $('copyInviteBtn').classList.add('hidden');$('enterHostRoomBtn').disabled = true; $('enterHostRoomBtn').classList.add('hidden');$('genInfoBar').classList.add('hidden');
+      $('copyInviteBtn').disabled = true; $('copyInviteBtn').classList.add('hidden');
+      $('enterHostRoomBtn').disabled = true; $('enterHostRoomBtn').classList.add('hidden');
+      $('genInfoBar').classList.add('hidden');
     }
     function saveHistoryEntry(entry) {
       const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -170,15 +178,25 @@
       $('prevList').innerHTML = list.length ? list.map(i => `<div class="card"><b>${i.recCode}</b> <span class="mono">${i.sessionFolder}</span> <span class="pill">${i.role.toUpperCase()}</span><br/><small>${i.language} | ${i.status}</small></div>`).join('') : 'No local recordings saved yet.';
     }
 
-    const savedProfile = localStorage.getItem(PROFILE_KEY);
-    if (savedProfile) { profile = JSON.parse(savedProfile); $('pName').value = profile.name \vert{}\vert{} '';$('pAge').value = profile.age || ''; $('pGender').value = profile.gender \vert{}\vert{} 'Male';$('pLang').value = profile.language || 'Santhali (Ol Chiki)'; renderProfileBar(); }
+    try {
+      const savedProfile = localStorage.getItem(PROFILE_KEY);
+      if (savedProfile) {
+        profile = JSON.parse(savedProfile);
+        $('pName').value = profile.name || '';
+        $('pAge').value = profile.age || '';
+        $('pGender').value = profile.gender || 'Male';
+        $('pLang').value = profile.language || 'Santhali (Ol Chiki)';
+        renderProfileBar();
+      }
+    } catch (_) {}
 
     $('saveProfileBtn').onclick = () => {
       const name = $('pName').value.trim(), age = Number($('pAge').value);
       if (!name || !age) return alert('नाम और उम्र भरें।');
       const opt = $('pLang').selectedOptions[0];
-      profile = { name, age, gender: $('pGender').value, language:$('pLang').value, langCode: opt?.dataset?.code || 'GEN' };
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); renderProfileBar(); renderHistory(); resetGeneratedUi(); showScreen('screenHub');
+      profile = { name, age, gender: $('pGender').value, language: $('pLang').value, langCode: opt?.dataset?.code || 'GEN' };
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {}
+      renderProfileBar(); renderHistory(); resetGeneratedUi(); showScreen('screenHub');
     };
     $('editProfileBtn').onclick = () => showScreen('screenOnboarding');
 
@@ -190,7 +208,8 @@
       $('enterHostRoomBtn').disabled = false; $('enterHostRoomBtn').classList.remove('hidden');
     };
     $('copyInviteBtn').onclick = () => { navigator.clipboard?.writeText(generatedLink); alert('Link copied'); };
-    $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay').textContent, 'host');$('joinRoomBtn').onclick = () => {
+    $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay').textContent, 'host');
+    $('joinRoomBtn').onclick = () => {
       let raw = $('joinCodeInput').value.trim(); if (!raw) return alert('Room Code या Link डालें।');
       let role = 'guest';
       try { if (raw.startsWith('http')) { const u = new URL(raw); raw = u.searchParams.get('room') || raw; role = u.searchParams.get('role') || 'guest'; } } catch (_) {}
@@ -200,15 +219,17 @@
     async function openRoom(code, role) {
       if (!profile) { alert('पहले Profile submit करें।'); showScreen('screenOnboarding'); return; }
       activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase(); activeRole = role === 'host' ? 'host' : 'guest';
-      partnerProfile = null; $('activeRoomCode').textContent = activeRoom; $('roleBadge').textContent = activeRole.toUpperCase();$('partnerInfo').textContent = 'Waiting...'; $('recBtn').disabled = true; $('stopBtn').disabled = true;
-      $('iceState').textContent = 'idle'; $('syncState').textContent = 'idle';$('roomStatus').textContent = 'Status: Starting mic...';
+      partnerProfile = null; $('activeRoomCode').textContent = activeRoom; $('roleBadge').textContent = activeRole.toUpperCase();
+      $('partnerInfo').textContent = 'Waiting...'; $('recBtn').disabled = true; $('stopBtn').disabled = true;
+      $('iceState').textContent = 'idle'; $('syncState').textContent = 'idle'; $('roomStatus').textContent = 'Status: Starting mic...';
       showScreen('screenRoom');
       try { await getCleanMic(); startMeters(); $('roomStatus').textContent = 'Status: Mic ON. Tap Connect Audio Room.'; }
-      catch (e) { $('roomStatus').textContent = 'Status: Mic blocked - tap Mic: ON to allow (' + e.message + ')'; }
+      catch (e) { $('roomStatus').textContent = 'Status: Mic blocked - tap Mic: ON (' + e.message + ')'; }
     }
 
     $('backHubBtn').onclick = () => { disconnectAudioLink(); resetGeneratedUi(); showScreen('screenHub'); };
-    $('reviewBackHubBtn').onclick = () => { resetGeneratedUi(); showScreen('screenHub'); };$('shareRoomLinkBtn').onclick = () => { navigator.clipboard?.writeText(buildInviteUrl(activeRoom, 'guest')); alert('Link copied'); };
+    $('reviewBackHubBtn').onclick = () => { resetGeneratedUi(); showScreen('screenHub'); };
+    $('shareRoomLinkBtn').onclick = () => { navigator.clipboard?.writeText(buildInviteUrl(activeRoom, 'guest')); alert('Link copied'); };
 
     const initParams = new URLSearchParams(location.search);
     if (initParams.get('room')) $('joinCodeInput').value = initParams.get('room').toUpperCase();
@@ -260,8 +281,8 @@
       };
       const tick = () => {
         const s = toDb(selfA), r = toDb(remA);
-        $('meterSelf').style.width = s.pct + '\%';$('dbSelf').textContent = s.text;
-        $('meterPartner').style.width = r.pct + '\%';$('dbPartner').textContent = r.text;
+        $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = s.text;
+        $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text;
         meterRaf = requestAnimationFrame(tick);
       };
       tick();
@@ -306,7 +327,8 @@
         peer.on('error', e => $('roomStatus').textContent = 'Status: Peer error - ' + e.type);
       } catch (e) { $('roomStatus').textContent = 'Status: Mic failed - ' + e.message; }
     };
-          const blobToBase64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
+    const blobToBase64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
     async function flushQueue() {
       if (flushing || !UPLOAD_URL.startsWith('https://')) return; flushing = true;
       while (uploadQueue.length) {

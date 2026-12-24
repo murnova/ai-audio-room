@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>2-Person AI Audio Collection Room</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 740px; margin: 16px auto; padding: 0 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    fieldset { margin: 12px 0; padding: 10px; }
+    label { display: block; font-size: 13px; margin-bottom: 6px; }
+    input, select, button { width: 100%; padding: 8px; box-sizing: border-box; }
+    button { cursor: pointer; font-weight: 600; }
+    .row { display: flex; gap: 8px; margin: 10px 0; }
+    #status { padding: 8px; background: #f2f2f2; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h2>2-Person AI Audio Collection Room</h2>
+  <div id="status">Status: Idle</div>
+
+  <fieldset>
+    <legend>Room Connection</legend>
+    <div class="grid">
+      <label>Room ID
+        <input id="roomId" placeholder="e.g. chakulia-01" />
+      </label>
+      <label>Role
+        <select id="role">
+          <option value="host">Person A (Host / Create Room)</option>
+          <option value="guest">Person B (Guest / Join Room)</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <button id="connectBtn" type="button">Connect Room</button>
+      <button id="copyLinkBtn" type="button">Copy Invite Link</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Audio Specs (AI Dataset)</legend>
+    <div class="grid">
+      <label>Sample Rate (Hz)
+        <select id="sampleRate">
+          <option value="16000" selected>16000 Hz (ASR / Speech)</option>
+          <option value="24000">24000 Hz</option>
+          <option value="44100">44100 Hz</option>
+          <option value="48000">48000 Hz</option>
+        </select>
+      </label>
+      <label>Channels
+        <select id="channels">
+          <option value="2" selected>Stereo (2ch: A=L, B=R)</option>
+          <option value="1">Mono (1ch Mixed)</option>
+        </select>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Speaker A & Speaker B Metadata</legend>
+    <div class="grid">
+      <label>Person A Name <input id="nameA" placeholder="Name A" /></label>
+      <label>Person A Gender
+        <select id="genderA">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>Person B Name <input id="nameB" placeholder="Name B" /></label>
+      <label>Person B Gender
+        <select id="genderB">
+          <option value="Female">Female</option>
+          <option value="Male">Male</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>Language / Script <input id="lang" placeholder="e.g. Santhali (Ol Chiki)" /></label>
+      <label>Task / Prompt ID <input id="taskId" placeholder="e.g. conv-001" /></label>
+    </div>
+    <label><input type="checkbox" id="consent" /> Both speakers agreed to AI data recording.</label>
+  </fieldset>
+
+  <div class="row">
+    <button id="recBtn" type="button" disabled>Start Recording</button>
+    <button id="stopBtn" type="button" disabled>Stop & Export WAV + JSON</button>
+  </div>
+  <div id="downloads"></div>
+
+  <script>
+    let peer, callObj, localStream, audioCtx, processor, merger;
+    let buffersL = [], buffersR = [], recording = false, actualRate = 16000;
+
+    const $ = id => document.getElementById(id);
+    const setStatus = t => $('status').textContent = 'Status: ' + t;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('room')) $('roomId').value = params.get('room');
+
+    $('copyLinkBtn').onclick = () => {
+      const r = encodeURIComponent($('roomId').value.trim());
+      if (!r) return alert('Room ID डालें');
+      const url = `${location.origin}${location.pathname}?room=${r}`;
+      navigator.clipboard?.writeText(url);
+      alert('Invite Link copied:\n' + url);
+    };
+
+    async function getMic() {
+      if (localStream) return localStream;
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
+      });
+      return localStream;
+    }
+
+    function setupMixer(remoteStream) {
+      const targetRate = Number($('sampleRate').value);
+      const chCount = Number($('channels').value);
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: targetRate });
+      actualRate = audioCtx.sampleRate;
+
+      const sourceA = audioCtx.createMediaStreamSource(localStream);
+      merger = audioCtx.createChannelMerger(2);
+      sourceA.connect(merger, 0, 0);
+
+      if (remoteStream) {
+        const sourceB = audioCtx.createMediaStreamSource(remoteStream);
+        sourceB.connect(merger, 0, chCount === 2 ? 1 : 0);
+        const audioEl = new Audio();
+        audioEl.srcObject = remoteStream;
+        audioEl.autoplay = true;
+        audioEl.playsInline = true;
+      }
+
+      processor = audioCtx.createScriptProcessor(4096, 2, 2);
+      buffersL = []; buffersR = [];
+      merger.connect(processor);
+      processor.connect(audioCtx.destination);
+
+      processor.onaudioprocess = (e) => {
+        if (!recording) return;
+        buffersL.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        buffersR.push(new Float32Array(e.inputBuffer.getChannelData(1)));
+      };
+    }
+
+    $('connectBtn').onclick = async () => {
+      const room = $('roomId').value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!room) return alert('Room ID लिखें');
+      const stream = await getMic();
+      const role = $('role').value;
+      const myId = role === 'host'
+        ? 'biz-host-' + room
+        : 'biz-guest-' + room + '-' + Math.floor(Math.random() * 9999);
+
+      peer = new Peer(myId);
+      peer.on('open', id => {
+        setStatus('Connected as ' + id);
+        if (role === 'host') {
+          peer.on('call', incoming => {
+            callObj = incoming;
+            incoming.answer(stream);
+            incoming.on('stream', remoteStream => {
+              setupMixer(remoteStream);
+              $('recBtn').disabled = false;
+              setStatus('Person B connected! Ready to record.');
+            });
+          });
+        } else {
+          callObj = peer.call('biz-host-' + room, stream);
+          callObj.on('stream', remoteStream => {
+            setupMixer(remoteStream);
+            $('recBtn').disabled = false;
+            setStatus('Connected to Host! Ready to record.');
+          });
+        }
+      });
+      peer.on('error', err => setStatus('Peer error: ' + err.type));
+    };
+
+    $('recBtn').onclick = () => {
+      if (!$('consent').checked) return alert('Consent बॉक्स टिक करें');
+      buffersL = []; buffersR = [];
+      recording = true;
+      $('recBtn').disabled = true;
+      $('stopBtn').disabled = false;
+      setStatus(`Recording at ${actualRate} Hz, 16-bit PCM...`);
+    };
+
+    const flatten = arr => {
+      const total = arr.reduce((n, a) => n + a.length, 0);
+      const out = new Float32Array(total);
+      let p = 0;
+      for (const a of arr) { out.set(a, p); p += a.length; }
+      return out;
+    };
+
+    function encodeWAV(samplesL, samplesR, sampleRate, channels) {
+      const len = samplesL.length;
+      const bytesPerSample = 2;
+      const blockAlign = channels * bytesPerSample;
+      const buffer = new ArrayBuffer(44 + len * blockAlign);
+      const view = new DataView(buffer);
+
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + len * blockAlign, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, channels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, len * blockAlign, true);
+
+      let offset = 44;
+      const clamp = v => Math.max(-1, Math.min(1, v));
+      for (let i = 0; i < len; i++) {
+        const s0 = clamp(samplesL[i]);
+        view.setInt16(offset, s0 < 0 ? s0 * 0x8000 : s0 * 0x7FFF, true);
+        offset += 2;
+        if (channels === 2) {
+          const s1 = clamp(samplesR[i] || 0);
+          view.setInt16(offset, s1 < 0 ? s1 * 0x8000 : s1 * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    $('stopBtn').onclick = () => {
+      recording = false;
+      $('stopBtn').disabled = true;
+      $('recBtn').disabled = false;
+
+      const ch = Number($('channels').value);
+      const wavBlob = encodeWAV(flatten(buffersL), flatten(buffersR), actualRate, ch);
+      const meta = {
+        roomId: $('roomId').value.trim(),
+        taskId: $('taskId').value.trim(),
+        language: $('lang').value.trim(),
+        sampleRateHz: actualRate,
+        bitDepth: 16,
+        channels: ch,
+        speakerA: { name: $('nameA').value.trim(), gender: $('genderA').value },
+        speakerB: { name: $('nameB').value.trim(), gender: $('genderB').value },
+        consent: $('consent').checked,
+        createdAt: new Date().toISOString()
+      };
+      const metaBlob = new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' });
+      const stamp = Date.now();
+      $('downloads').innerHTML = `
+        <p><a download="dialogue_${stamp}.wav" href="${URL.createObjectURL(wavBlob)}">Download WAV (${actualRate} Hz, 16-bit)</a> |
+        <a download="metadata_${stamp}.json" href="${URL.createObjectURL(metaBlob)}">Download Metadata JSON</a></p>
+      `;
+      setStatus('Exported WAV + JSON.');
+    };
+  </script>
+</body>
+</html>

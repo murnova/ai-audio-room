@@ -228,19 +228,26 @@
   </div>
     <script>
     const $ = id => document.getElementById(id);
+    const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    const setHtml = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
+    const toggleHidden = (id, hide) => { const el = $(id); if (el) el.classList.toggle('hidden', Boolean(hide)); };
+
     window.addEventListener('error', e => {
       const b = $('errBox');
-      if (b) { b.textContent = 'Runtime Error: ' + (e.message || e.type); b.classList.remove('hidden'); }
+      if (b) {
+        b.textContent = `Runtime Error: ${e.message || e.type} (line ${e.lineno || '?'})`;
+        b.classList.remove('hidden');
+      }
     });
 
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
     const CHUNK_MS = 240000;
     const DB_HOLD_MS = 3500;
-    const PROFILE_KEY = "murnova_profile_v12";
-    const HISTORY_KEY = "murnova_history_v12";
-    const REC_SEQ_KEY = "murnova_seq_v12";
-    const NAV_KEY = "murnova_nav_v12";
-    const DRAFT_KEY = "murnova_room_draft_v12";
+    const PROFILE_KEY = "murnova_profile_v13";
+    const HISTORY_KEY = "murnova_history_v13";
+    const REC_SEQ_KEY = "murnova_seq_v13";
+    const NAV_KEY = "murnova_nav_v13";
+    const DRAFT_KEY = "murnova_room_draft_v13";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "guest", generatedLink = "";
@@ -274,7 +281,8 @@
 
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      $(id).classList.add('active');
+      const target = $(id);
+      if (target) target.classList.add('active');
       saveDraftState(id);
     }
 
@@ -292,29 +300,30 @@
     const cleanTag = (v, f = "Unknown") => String(v || f).trim().replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, "_").slice(0, 40) || f;
 
     function renderProfileBar() {
-      if (!profile) { $('topProfileChips').innerHTML = '<span class="chip">Profile: Not set</span>'; return; }
-      $('topProfileChips').innerHTML = [
+      if (!profile) { setHtml('topProfileChips', '<span class="chip">Profile: Not set</span>'); return; }
+      setHtml('topProfileChips', [
         `Name: ${profile.name}`, `Age: ${profile.age}`, `Gender: ${profile.gender}`, `Language: ${profile.language}`
-      ].map(t => `<span class="chip">${t}</span>`).join('');
+      ].map(t => `<span class="chip">${t}</span>`).join(''));
     }
 
     function showMicOffWarning() {
-      const box = $('micAlertBox');
-      box.textContent = 'आपका माइक ऑफ है, कृपया माइक को चालू करें।';
-      box.classList.remove('hidden');
+      setText('micAlertBox', 'आपका माइक ऑफ है, कृपया माइक को चालू करें।');
+      toggleHidden('micAlertBox', false);
       clearTimeout(micAlertTimer);
-      micAlertTimer = setTimeout(() => box.classList.add('hidden'), 4500);
+      micAlertTimer = setTimeout(() => toggleHidden('micAlertBox', true), 4500);
     }
-    function hideMicOffWarning() { clearTimeout(micAlertTimer); $('micAlertBox').classList.add('hidden'); }
+    function hideMicOffWarning() { clearTimeout(micAlertTimer); toggleHidden('micAlertBox', true); }
 
     function randomLangRoomCode() {
-      const opt = $('pLang').selectedOptions[0];
+      const opt = $('pLang')?.selectedOptions?.[0];
       const prefix = (opt?.dataset?.code || profile?.langCode || 'GEN').toUpperCase();
       return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
     }
     function resetHubGenerated() {
-      generatedLink = ""; $('genCodeDisplay').textContent = "—"; $('genLinkDisplay').textContent = "—";
-      $('genPanel').classList.add('hidden'); saveDraftState('screenHub');
+      generatedLink = "";
+      setText('genCodeDisplay', '—');
+      toggleHidden('genPanel', true);
+      saveDraftState('screenHub');
     }
     function saveHistoryEntry(entry) {
       let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (_) {}
@@ -322,26 +331,28 @@
     }
     function renderHistory() {
       let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (_) {}
-      $('prevList').innerHTML = list.length
+      setHtml('prevList', list.length
         ? list.map(i => `<div class="card"><b>${i.recCode}</b> <span class="mono">${i.sessionFolder}</span> <span class="pill">${i.role.toUpperCase()}</span><br/><small>${i.language} | ${i.status}</small></div>`).join('')
-        : 'No local recordings saved yet.';
+        : 'No local recordings saved yet.');
     }
 
     try {
       const saved = localStorage.getItem(PROFILE_KEY);
       if (saved) {
         profile = JSON.parse(saved);
-        $('pName').value = profile.name || ''; $('pAge').value = profile.age || '';
-        $('pGender').value = profile.gender || 'Male'; $('pLang').value = profile.language || 'Santhali';
+        if ($('pName')) $('pName').value = profile.name || '';
+        if ($('pAge')) $('pAge').value = profile.age || '';
+        if ($('pGender')) $('pGender').value = profile.gender || 'Male';
+        if ($('pLang')) $('pLang').value = profile.language || 'Santhali';
         renderProfileBar(); renderHistory();
       }
     } catch (_) {}
 
     $('saveProfileBtn').onclick = () => {
-      const name = $('pName').value.trim(), age = Number($('pAge').value);
+      const name = ($('pName')?.value || '').trim(), age = Number($('pAge')?.value);
       if (!name || !age) return alert('नाम और उम्र भरें।');
-      const opt = $('pLang').selectedOptions[0];
-      profile = { name, age, gender: $('pGender').value, language: $('pLang').value, langCode: opt?.dataset?.code || 'GEN' };
+      const opt = $('pLang')?.selectedOptions?.[0];
+      profile = { name, age, gender: $('pGender')?.value || 'Male', language: $('pLang')?.value || 'Santhali', langCode: opt?.dataset?.code || 'GEN' };
       try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {}
       renderProfileBar(); renderHistory(); resetHubGenerated(); showScreen('screenHub');
     };
@@ -352,30 +363,30 @@
 
     $('genRoomBtn').onclick = () => {
       const code = randomLangRoomCode(); generatedLink = buildInviteUrl(code, 'guest');
-      $('genCodeDisplay').textContent = code; $('genLinkDisplay').textContent = generatedLink;
-      $('genPanel').classList.remove('hidden'); saveDraftState('screenHub');
+      setText('genCodeDisplay', code);
+      toggleHidden('genPanel', false);
+      saveDraftState('screenHub');
     };
-    $('copyInviteBtn').onclick = () => { navigator.clipboard?.writeText(generatedLink); alert('Meeting link copied'); };
-    $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay').textContent); alert('Room code copied'); };
-    $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay').textContent, 'host');
+    $('copyInviteBtn').onclick = () => { if (generatedLink) navigator.clipboard?.writeText(generatedLink); alert('Meeting link copied'); };
+    $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay')?.textContent || ''); alert('Room code copied'); };
+    $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay')?.textContent || '', 'host');
     $('joinCodeInput').addEventListener('input', () => saveDraftState(getCurrentScreenId()));
     $('joinRoomBtn').onclick = () => {
-      let raw = $('joinCodeInput').value.trim(); if (!raw) return alert('Room Code डालें।');
+      let raw = ($('joinCodeInput')?.value || '').trim(); if (!raw) return alert('Room Code डालें।');
       let role = 'guest';
       try { if (raw.startsWith('http')) { const u = new URL(raw); raw = u.searchParams.get('room') || raw; role = u.searchParams.get('role') || 'guest'; } } catch (_) {}
       openRoom(raw.toUpperCase(), role);
     };
 
     const initParams = new URLSearchParams(location.search);
-    if (initParams.get('room')) $('joinCodeInput').value = initParams.get('room').toUpperCase();
+    if (initParams.get('room') && $('joinCodeInput')) $('joinCodeInput').value = initParams.get('room').toUpperCase();
 
     function syncHostInviteBtn() {
-      const btn = $('shareRoomLinkBtn');
-      if (!btn) return;
-      btn.classList.toggle('hidden', activeRole !== 'host' || Boolean(partnerPresent || audioConnected));
+      toggleHidden('shareRoomLinkBtn', activeRole !== 'host' || Boolean(partnerPresent || audioConnected));
     }
     function syncAudioToggleUi() {
       const btn = $('audioToggleBtn');
+      if (!btn) return;
       if (!partnerPresent && !audioConnected) { btn.classList.add('hidden'); return; }
       btn.classList.remove('hidden');
       if (audioConnected) { btn.textContent = 'Disconnect Audio Room'; btn.className = 'bad'; }
@@ -389,8 +400,10 @@
       if (audioCtxGraph) { try { await audioCtxGraph.close(); } catch (_) {} audioCtxGraph = null; }
       if (rawMicStream) { rawMicStream.getTracks().forEach(t => t.stop()); rawMicStream = null; }
       cleanLocalStream = null;
-      $('micToggleBtn').textContent = 'Mic: OFF'; $('micToggleBtn').className = 'warn';
-      $('meterSelf').style.width = '0%'; $('dbSelf').textContent = 'OFF';
+      const btn = $('micToggleBtn');
+      if (btn) { btn.textContent = 'Mic: OFF'; btn.className = 'warn'; }
+      if ($('meterSelf')) $('meterSelf').style.width = '0%';
+      setText('dbSelf', 'OFF');
     }
 
     async function enableMicCompletely() {
@@ -419,14 +432,15 @@
       };
       lp.connect(gate); gate.connect(comp); comp.connect(dst);
       cleanLocalStream = dst.stream; micActive = true; hideMicOffWarning();
-      $('micToggleBtn').textContent = 'Mic: ON'; $('micToggleBtn').className = 'ok';
+      const btn = $('micToggleBtn');
+      if (btn) { btn.textContent = 'Mic: ON'; btn.className = 'ok'; }
       updateGate(); startMeters(); return cleanLocalStream;
     }
 
     $('micToggleBtn').onclick = async () => {
-      if (micActive) { await releaseMicCompletely(); $('roomStatus').textContent = 'Status: Mic is OFF and released.'; return; }
-      try { await enableMicCompletely(); $('roomStatus').textContent = 'Status: Mic is ON.'; }
-      catch (e) { $('roomStatus').textContent = 'Status: Mic permission failed - ' + e.message; }
+      if (micActive) { await releaseMicCompletely(); setText('roomStatus', 'Status: Mic is OFF and released.'); return; }
+      try { await enableMicCompletely(); setText('roomStatus', 'Status: Mic is ON.'); }
+      catch (e) { setText('roomStatus', 'Status: Mic permission failed - ' + e.message); }
     };
 
     function startMeters() {
@@ -453,28 +467,31 @@
           return { pct: obj.heldPct, text: obj.heldDb !== null ? `${obj.heldDb} dB` : '-inf dB' };
         };
         const s = step(selfA, micActive), r = step(remA, Boolean(remoteStreamGlobal));
-        if (!selfA || now - selfA.lastUi > 220) { $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = s.text; if (selfA) selfA.lastUi = now; }
-        if (!remA || now - remA.lastUi > 220) { $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text; if (remA) remA.lastUi = now; }
+        if (!selfA || now - selfA.lastUi > 220) { if ($('meterSelf')) $('meterSelf').style.width = s.pct + '%'; setText('dbSelf', s.text); if (selfA) selfA.lastUi = now; }
+        if (!remA || now - remA.lastUi > 220) { if ($('meterPartner')) $('meterPartner').style.width = r.pct + '%'; setText('dbPartner', r.text); if (remA) remA.lastUi = now; }
         meterRaf = requestAnimationFrame(tick);
       };
       meterRaf = requestAnimationFrame(tick);
     }
-          function sendPresence(payload) { try { if (presenceConn && presenceConn.open) presenceConn.send(payload); } catch (_) {} }
-    function setPartnerPresent(val) { partnerPresent = val; $('partnerPresence').textContent = val ? 'connected' : 'offline'; syncAudioToggleUi(); syncHostInviteBtn(); }
+                                             </script>
+                                               <script>
+    function sendPresence(payload) { try { if (presenceConn && presenceConn.open) presenceConn.send(payload); } catch (_) {} }
+    function setPartnerPresent(val) { partnerPresent = val; setText('partnerPresence', val ? 'connected' : 'offline'); syncAudioToggleUi(); syncHostInviteBtn(); }
 
     function attachRemoteStream(stream) {
       remoteStreamGlobal = stream;
-      const el = $('remoteAudioEl'); el.srcObject = stream; el.play().catch(() => {});
-      audioConnected = true; syncAudioToggleUi(); syncHostInviteBtn(); $('recBtn').disabled = false; $('iceState').textContent = 'connected';
-      $('roomStatus').textContent = 'Status: Audio connected.'; startMeters();
+      const el = $('remoteAudioEl'); if (el) { el.srcObject = stream; el.play().catch(() => {}); }
+      audioConnected = true; syncAudioToggleUi(); syncHostInviteBtn(); $('recBtn').disabled = false; setText('iceState', 'connected');
+      setText('roomStatus', 'Status: Audio connected.'); startMeters();
     }
 
     function disconnectAudioOnly(notifyPeer) {
       if (notifyPeer) sendPresence({ type: 'audio_disconnect' });
       if (mediaCall) { try { mediaCall.close(); } catch (_) {} mediaCall = null; }
-      const el = $('remoteAudioEl'); el.pause(); el.srcObject = null; remoteStreamGlobal = null;
-      audioConnected = false; $('iceState').textContent = 'disconnected'; $('recBtn').disabled = true;
-      syncAudioToggleUi(); syncHostInviteBtn(); $('roomStatus').textContent = 'Status: Audio disconnected (room stays open).';
+      const el = $('remoteAudioEl'); if (el) { el.pause(); el.srcObject = null; }
+      remoteStreamGlobal = null;
+      audioConnected = false; setText('iceState', 'disconnected'); $('recBtn').disabled = true;
+      syncAudioToggleUi(); syncHostInviteBtn(); setText('roomStatus', 'Status: Audio disconnected (room stays open).');
       if (micActive) startMeters();
     }
 
@@ -482,10 +499,10 @@
       if (!peer || !targetId || !micActive || !cleanLocalStream) return;
       if (mediaCall) { try { mediaCall.close(); } catch (_) {} mediaCall = null; }
       const call = peer.call(targetId, cleanLocalStream);
-      mediaCall = call; audioConnected = true; $('iceState').textContent = 'connecting'; syncAudioToggleUi(); syncHostInviteBtn();
+      mediaCall = call; audioConnected = true; setText('iceState', 'connecting'); syncAudioToggleUi(); syncHostInviteBtn();
       call.on('stream', attachRemoteStream);
       call.on('close', () => disconnectAudioOnly(false));
-      call.peerConnection?.addEventListener('iceconnectionstatechange', () => $('iceState').textContent = call.peerConnection.iceConnectionState);
+      call.peerConnection?.addEventListener('iceconnectionstatechange', () => setText('iceState', call.peerConnection.iceConnectionState));
     }
 
     function wirePresenceConn(conn) {
@@ -497,7 +514,7 @@
         if (msg.type === 'hello') {
           if (msg.peerId) remotePeerId = msg.peerId;
           partnerProfile = msg.profile;
-          $('partnerInfo').textContent = `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})`;
+          setText('partnerInfo', `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})`);
           setPartnerPresent(true); saveDraftState(getCurrentScreenId());
         }
         if (msg.type === 'audio_connect_request') {
@@ -518,22 +535,22 @@
     }
 
     function initPresencePeer() {
-      if (typeof Peer === 'undefined') { $('roomStatus').textContent = 'Status: PeerJS blocked/offline.'; return; }
+      if (typeof Peer === 'undefined') { setText('roomStatus', 'Status: PeerJS blocked/offline.'); return; }
       const baseId = 'murnova-' + activeRoom.toLowerCase();
       const myId = activeRole === 'host' ? baseId : baseId + '-g-' + Math.floor(Math.random() * 99999);
       peer = new Peer(myId, { config: RTC_CONFIG });
       peer.on('open', id => {
-        $('roomStatus').textContent = 'Status: Mic OFF. Room ready (' + id + ').';
+        setText('roomStatus', 'Status: Mic OFF. Room ready (' + id + ').');
         if (activeRole === 'host') {
           peer.on('connection', wirePresenceConn);
           peer.on('call', call => {
             if (!micActive || !cleanLocalStream) { showMicOffWarning(); return; }
             mediaCall = call; call.answer(cleanLocalStream); call.on('stream', attachRemoteStream);
-            call.peerConnection?.addEventListener('iceconnectionstatechange', () => $('iceState').textContent = call.peerConnection.iceConnectionState);
+            call.peerConnection?.addEventListener('iceconnectionstatechange', () => setText('iceState', call.peerConnection.iceConnectionState));
           });
         } else { remotePeerId = baseId; wirePresenceConn(peer.connect(baseId, { reliable: true })); }
       });
-      peer.on('error', e => { $('roomStatus').textContent = 'Status: Signaling - ' + e.type; });
+      peer.on('error', e => { setText('roomStatus', 'Status: Signaling - ' + e.type); });
     }
 
     $('audioToggleBtn').onclick = () => {
@@ -547,9 +564,9 @@
     async function openRoom(code, role, keepDraftMeta = false) {
       if (!profile) { alert('पहले Profile भरें।'); showScreen('screenOnboarding'); return; }
       activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase(); activeRole = role === 'host' ? 'host' : 'guest';
-      if (!keepDraftMeta) { partnerProfile = null; currentRecCode = ""; sessionFolder = ""; sessionStamp = 0; $('recNumber').textContent = 'REC-0000'; $('recTimer').textContent = '00:00'; }
-      $('activeRoomCode').textContent = activeRoom; $('roleBadge').textContent = activeRole.toUpperCase();
-      $('partnerInfo').textContent = partnerProfile ? `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})` : 'Waiting for partner...';
+      if (!keepDraftMeta) { partnerProfile = null; currentRecCode = ""; sessionFolder = ""; sessionStamp = 0; setText('recNumber', 'REC-0000'); setText('recTimer', '00:00'); }
+      setText('activeRoomCode', activeRoom); setText('roleBadge', activeRole.toUpperCase());
+      setText('partnerInfo', partnerProfile ? `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})` : 'Waiting for partner...');
       $('recBtn').disabled = true; $('stopBtn').disabled = true;
       hideMicOffWarning(); await releaseMicCompletely(); cleanupRoomAll(); syncHostInviteBtn(); showScreen('screenRoom'); initPresencePeer();
     }
@@ -588,11 +605,11 @@
       const hostName = activeRole === 'host' ? cleanTag(profile.name, 'Host') : cleanTag(partnerProfile?.name, 'Host');
       const guestName = activeRole === 'guest' ? cleanTag(profile.name, 'Guest') : cleanTag(partnerProfile?.name, 'Guest');
       sessionFolder = forcedFolder || `${activeRoom}_${currentRecCode}_${hostName}_x_${guestName}_${sessionStamp}`;
-      isRecording = true; $('recNumber').textContent = currentRecCode; $('recTimer').textContent = '00:00';
+      isRecording = true; setText('recNumber', currentRecCode); setText('recTimer', '00:00');
       recStartMs = Date.now(); saveDraftState('screenRoom'); clearInterval(timerInterval);
       timerInterval = setInterval(() => {
         const s = Math.floor((Date.now() - recStartMs) / 1000);
-        $('recTimer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        setText('recTimer', `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
       }, 500);
       const tracks = [{ key: 'local_self', stream: cleanLocalStream, store: chunksLocal, label: 'Master: My Mic' }, { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Master: Dual Mix' }];
       if (remoteStreamGlobal) tracks.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Master: Partner' });
@@ -604,15 +621,15 @@
           const blob = new Blob(t.store, { type: t.store[0]?.type || 'audio/webm' });
           built[t.key] = { key: t.key, label: t.label, blob, url: URL.createObjectURL(blob), fileName: `${sessionFolder}_${t.key}.webm`, chunks: t.store.slice() };
           if (--stopsPending === 0) {
-            clearInterval(timerInterval); reviewBundle = built; $('revRecNo').textContent = currentRecCode;
-            $('revStatus').textContent = `Session ${sessionFolder} ready (${queuedChunksCount} chunks queued/uploaded).`;
-            $('reviewCards').innerHTML = Object.values(built).map(x => `<div class="card"><b>${x.label}</b><br/><br/><audio controls src="${x.url}"></audio><br/><br/><a class="mono" download="${x.fileName}" href="${x.url}">Download ${x.fileName}</a></div>`).join('');
+            clearInterval(timerInterval); reviewBundle = built; setText('revRecNo', currentRecCode);
+            setText('revStatus', `Session ${sessionFolder} ready (${queuedChunksCount} chunks queued/uploaded).`);
+            setHtml('reviewCards', Object.values(built).map(x => `<div class="card"><b>${x.label}</b><br/><br/><audio controls src="${x.url}"></audio><br/><br/><a class="mono" download="${x.fileName}" href="${x.url}">Download ${x.fileName}</a></div>`).join(''));
             showScreen('screenReview');
           }
         };
         rec.start(CHUNK_MS); recs.push(rec);
       });
-      $('stopBtn')._recs = recs; $('recBtn').disabled = true; $('stopBtn').disabled = false; $('roomStatus').textContent = 'Status: Recording in progress...';
+      $('stopBtn')._recs = recs; $('recBtn').disabled = true; $('stopBtn').disabled = false; setText('roomStatus', 'Status: Recording in progress...');
     }
 
     async function stopRecordingLocal(notifyPeer) {
@@ -634,7 +651,7 @@
     };
     $('stopBtn').onclick = () => stopRecordingLocal(true);
 
-    $('retryBtn').onclick = async () => { reviewBundle = null; $('reviewCards').innerHTML = ''; await openRoom(activeRoom, activeRole, false); };
+    $('retryBtn').onclick = async () => { reviewBundle = null; setHtml('reviewCards', ''); await openRoom(activeRoom, activeRole, false); };
     $('submitDriveBtn').onclick = async () => {
       if (!reviewBundle) return alert('Reload ke baad RAM audio preview reset ho chuka hai; chunks pehle queue ho chuke hain. Nayi recording ke liye Retry dabayein.');
       $('submitDriveBtn').disabled = true;
@@ -649,7 +666,7 @@
       const finishedAt = new Date().toISOString();
       uploadQueue.push({ type: 'manifest', sessionFolder, manifestName: `${sessionFolder}_manifest.json`, manifest: { recCode: currentRecCode, roomId: activeRoom, role: activeRole, sessionFolder, targetFormatNote: '48kHz PCM WAV (convert from webm via ffmpeg)', selfProfile: profile, partnerProfile, autoConsent: true, partsSentByTrack: parts, submittedAt: finishedAt } });
       saveHistoryEntry({ recCode: currentRecCode, sessionFolder, role: activeRole, language: profile.language, status: 'Submitted', finishedAt });
-      await flushQueue(); $('revStatus').textContent = 'Recording submitted.';
+      await flushQueue(); setText('revStatus', 'Recording submitted.');
     };
 
     window.addEventListener('beforeunload', (e) => {
@@ -662,24 +679,25 @@
         const raw = sessionStorage.getItem(NAV_KEY) || localStorage.getItem(DRAFT_KEY);
         if (!raw || !profile) return;
         const d = JSON.parse(raw);
-        if (d.joinInput) $('joinCodeInput').value = d.joinInput;
+        if (d.joinInput && $('joinCodeInput')) $('joinCodeInput').value = d.joinInput;
         if (d.generatedLink && d.genCode && d.genCode !== '—') {
-          generatedLink = d.generatedLink; $('genCodeDisplay').textContent = d.genCode;
-          $('genLinkDisplay').textContent = d.generatedLink; $('genPanel').classList.remove('hidden');
+          generatedLink = d.generatedLink;
+          setText('genCodeDisplay', d.genCode);
+          toggleHidden('genPanel', false);
         }
         partnerProfile = d.partnerProfile || null; currentRecCode = d.currentRecCode || '';
         sessionFolder = d.sessionFolder || ''; sessionStamp = d.sessionStamp || 0; queuedChunksCount = d.queuedChunksCount || 0;
-        if (currentRecCode) $('recNumber').textContent = currentRecCode;
-        if (d.recTimerText) $('recTimer').textContent = d.recTimerText;
+        if (currentRecCode) setText('recNumber', currentRecCode);
+        if (d.recTimerText) setText('recTimer', d.recTimerText);
         if (d.screenId === 'screenHub') showScreen('screenHub');
         else if (d.screenId === 'screenRoom' && d.activeRoom) {
           openRoom(d.activeRoom, d.activeRole || 'guest', true).then(() => {
-            if (d.wasRecording) $('roomStatus').textContent = 'Status: Page reloaded during recording — live mic/peer reset; tap Mic: ON & Connect Audio Room to resume.';
+            if (d.wasRecording) setText('roomStatus', 'Status: Page reloaded during recording — live mic/peer reset; tap Mic: ON & Connect Audio Room to resume.');
           });
         } else if (d.screenId === 'screenReview') {
-          $('revRecNo').textContent = currentRecCode || 'REC-0000';
-          $('revStatus').textContent = `Page reloaded — Folder: ${sessionFolder || '—'} | RAM audio preview reset (already-cut chunks were queued).`;
-          $('reviewCards').innerHTML = '<div class="card"><b>Reload Notice</b><br/><small>Browser reload ke baad local audio player blobs reset ho jaate hain. Nayi recording ke liye Retry dabayein ya Hub par jayein.</small></div>';
+          setText('revRecNo', currentRecCode || 'REC-0000');
+          setText('revStatus', `Page reloaded — Folder: ${sessionFolder || '—'} | RAM audio preview reset (already-cut chunks were queued).`);
+          setHtml('reviewCards', '<div class="card"><b>Reload Notice</b><br/><small>Browser reload ke baad local audio player blobs reset ho jaate hain. Nayi recording ke liye Retry dabayein ya Hub par jayein.</small></div>');
           $('submitDriveBtn').disabled = true; showScreen('screenReview');
         }
       } catch (_) {}
@@ -687,5 +705,3 @@
   </script>
 </body>
 </html>
-
-      

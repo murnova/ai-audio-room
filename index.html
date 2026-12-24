@@ -3,31 +3,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AI Audio Room — Onboarding, Hub & 3-Track Recorder</title>
+  <title>AI Audio Room — Final Host/Guest Hub & 3-Track Recorder</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 840px; margin: 16px auto; padding: 0 12px; background: #fafafa; color: #111; }
-    .screen { display: none; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 14px; }
+    body { font-family: system-ui, sans-serif; max-width: 880px; margin: 16px auto; padding: 0 12px; background: #f5f7fa; color: #111; }
+    .screen { display: none; background: #fff; border: 1px solid #d7dce2; border-radius: 10px; padding: 16px; }
     .screen.active { display: block; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
     label { display: block; font-size: 13px; margin-bottom: 6px; font-weight: 600; }
-    input, select, button { width: 100%; padding: 9px; box-sizing: border-box; border-radius: 6px; border: 1px solid #bbb; }
-    button { cursor: pointer; font-weight: 700; background: #111; color: #fff; border: none; }
-    button.sec { background: #eef1f5; color: #111; border: 1px solid #bbb; }
+    input, select, button { width: 100%; padding: 9px; box-sizing: border-box; border-radius: 6px; border: 1px solid #bbb; font-size: 14px; }
+    button { cursor: pointer; font-weight: 700; background: #0f172a; color: #fff; border: none; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.sec { background: #eef2f6; color: #0f172a; border: 1px solid #cbd5e1; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-    .row > * { flex: 1 1 160px; }
-    .bar { padding: 8px 10px; background: #f0f3f7; border-radius: 6px; font-size: 13px; margin: 8px 0; }
-    .card { border: 1px solid #d7dce2; padding: 10px; border-radius: 6px; margin: 8px 0; background: #fcfcfd; }
+    .row > * { flex: 1 1 170px; }
+    .bar { padding: 9px 11px; background: #f1f5f9; border-radius: 6px; font-size: 13px; margin: 8px 0; }
+    .card { border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; margin: 10px 0; background: #fafbfd; }
     .mono { font-family: ui-monospace, monospace; word-break: break-all; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e3ebff; font-size: 12px; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #dbeafe; color: #1e3a8a; font-size: 12px; font-weight: 700; }
   </style>
 </head>
 <body>
-  <div class="bar" id="topProfile">Profile: Not set</div>
+  <div class="bar" id="topProfile">Profile: Not set (Step 1 required)</div>
 
-  <!-- SCREEN 1: ONBOARDING -->
+  <!-- STEP 1: ONBOARDING (HOST & GUEST BOTH) -->
   <section id="screenOnboarding" class="screen active">
-    <h2>1. Speaker Onboarding (Host & Guest)</h2>
+    <h2>Step 1: Speaker Profile (Host & Guest)</h2>
+    <p style="font-size:13px;color:#475569;">पहले अपना नाम, उम्र, जेंडर और भाषा चुनें। Submit करने के बाद Hub खुलेगा।</p>
     <div class="grid">
       <label>Full Name <input id="pName" placeholder="e.g. Lita Murmu" /></label>
       <label>Age <input id="pAge" type="number" min="10" max="100" placeholder="e.g. 24" /></label>
@@ -40,8 +42,8 @@
       </label>
       <label>Language / Script
         <select id="pLang">
-          <option value="Hindi">Hindi</option>
           <option value="Bengali">Bengali</option>
+          <option value="Hindi">Hindi</option>
           <option value="English">English</option>
           <option value="Santhali (Ol Chiki)">Santhali (Ol Chiki)</option>
           <option value="Odia">Odia</option>
@@ -50,47 +52,50 @@
           <option value="Ho">Ho</option>
           <option value="Assamese">Assamese</option>
           <option value="Marathi">Marathi</option>
+          <option value="Maithili">Maithili</option>
+          <option value="Nepali">Nepali</option>
         </select>
       </label>
     </div>
     <div class="row">
-      <button id="saveProfileBtn" type="button">Submit & Continue to Hub</button>
+      <button id="saveProfileBtn" type="button">Submit & Go to Hub</button>
     </div>
   </section>
 
-  <!-- SCREEN 2: HUB / LOBBY -->
+  <!-- STEP 2: HUB (GENERATE LINK/CODE + JOIN ROOM + PREVIOUS RECORDINGS) -->
   <section id="screenHub" class="screen">
     <div class="row" style="align-items:center;">
-      <h2 style="margin:0;">2. Room Hub</h2>
+      <h2 style="margin:0;">Step 2: Room Hub</h2>
       <button id="editProfileBtn" type="button" class="sec" style="max-width:170px;">Edit Profile</button>
     </div>
 
     <div class="card">
-      <b>Generate Meeting Link & Auto Room Code (Host Authority)</b>
+      <b>Host Authority: Auto Room Code & Invite Link Generator</b>
       <div class="row">
-        <button id="genRoomBtn" type="button">Generate Meeting Link / Room Code</button>
+        <button id="genRoomBtn" type="button">Generate Meeting Link & Room Code</button>
         <button id="copyInviteBtn" type="button" class="sec" disabled>Copy Invite Link</button>
+        <button id="copyCodeBtn" type="button" class="sec" disabled>Copy Room Code</button>
       </div>
       <div class="bar">
-        Room Code: <span id="genCodeDisplay" class="mono">—</span><br/>
+        Auto Room Code: <span id="genCodeDisplay" class="mono">—</span><br/>
         Invite Link: <span id="genLinkDisplay" class="mono">—</span>
       </div>
       <button id="enterHostRoomBtn" type="button" disabled>Enter Room as Host</button>
     </div>
 
     <div class="card">
-      <b>Join Existing Room (Room Code या Link से)</b>
+      <b>Join Room (Host या Guest — Code या Link से सीधे अंदर जाएं)</b>
       <div class="grid">
-        <label>Room Code <input id="joinCodeInput" placeholder="e.g. ROOM-8F3K2A" /></label>
-        <label>Join As
+        <label>Room Code या Invite Link <input id="joinCodeInput" placeholder="e.g. ROOM-7K4M9P या https://..." /></label>
+        <label>Enter As
           <select id="joinRoleSelect">
-            <option value="guest">Guest (Person B)</option>
-            <option value="host">Host (Person A)</option>
+            <option value="host">Host (Room Creator / Person A)</option>
+            <option value="guest">Guest (Invited / Person B)</option>
           </select>
         </label>
       </div>
       <div class="row">
-        <button id="joinRoomBtn" type="button">Join Room</button>
+        <button id="joinRoomBtn" type="button">Join Room Now</button>
       </div>
     </div>
 
@@ -100,18 +105,18 @@
     </div>
   </section>
 
-  <!-- SCREEN 3: LIVE ROOM -->
+  <!-- STEP 3: LIVE 3-TRACK ROOM -->
   <section id="screenRoom" class="screen">
     <div class="row" style="align-items:center;">
-      <h2 style="margin:0;">3. Live Room <span id="roleBadge" class="pill"></span></h2>
+      <h2 style="margin:0;">Step 3: Live Room <span id="roleBadge" class="pill"></span></h2>
       <button id="backHubBtn" type="button" class="sec" style="max-width:150px;">Back to Hub</button>
     </div>
 
     <div class="bar" id="roomStatus">Status: Idle</div>
     <div class="bar" id="qStatus">Upload Queue: 0 pending | 0 sent | 0 failed</div>
     <div class="bar">
-      Room: <span id="activeRoomCode" class="mono"></span> |
-      Partner Profile: <span id="partnerInfo">Waiting...</span>
+      Room Code: <span id="activeRoomCode" class="mono"></span> |
+      Partner Profile: <span id="partnerInfo">Waiting for partner...</span>
     </div>
 
     <div class="grid">
@@ -122,11 +127,12 @@
         <input id="targetHz" value="16000 Hz (verify in Audacity)" />
       </label>
     </div>
-    <label><input type="checkbox" id="consent" /> Both speakers agreed to 3-track recording & chunk auto-upload.</label>
+    <label><input type="checkbox" id="consent" /> Both speakers agreed to 3-track recording & Drive chunk auto-upload.</label>
 
     <div class="row">
       <button id="connectMediaBtn" type="button">Connect Audio Room</button>
-      <button id="shareRoomLinkBtn" type="button" class="sec">Copy Room Link</button>
+      <button id="shareRoomLinkBtn" type="button" class="sec">Copy Guest Invite Link</button>
+      <button id="shareRoomCodeBtn" type="button" class="sec">Copy Room Code</button>
     </div>
     <div class="row">
       <button id="recBtn" type="button" disabled>Start 3-Track Recording</button>
@@ -138,8 +144,8 @@
 
   <script>
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbwbAQB-3n7lVerJwmnYkx6yXDAzKeUAivde7lFyK2ztEzXXc6Tn7gRaZ4OEhB4fUDy-CQ/exec";
-    const PROFILE_KEY = "bizera_speaker_profile_v1";
-    const HISTORY_KEY = "bizera_prev_sessions_v1";
+    const PROFILE_KEY = "bizera_speaker_profile_v2";
+    const HISTORY_KEY = "bizera_prev_sessions_v2";
 
     const $ = id => document.getElementById(id);
     let profile = null;
@@ -160,7 +166,7 @@
     function renderProfileBar() {
       $('topProfile').textContent = profile
         ? `Profile: ${profile.name} | Age ${profile.age} | ${profile.gender} | ${profile.language}`
-        : 'Profile: Not set';
+        : 'Profile: Not set (Step 1 required)';
     }
 
     function randomRoomCode() {
@@ -180,7 +186,7 @@
     function saveHistoryEntry(entry) {
       const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
       list.unshift(entry);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 25)));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
       renderHistory();
     }
 
@@ -189,7 +195,7 @@
       if (!list.length) { $('prevList').textContent = 'No local recordings saved yet.'; return; }
       $('prevList').innerHTML = list.map(item => `
         <div class="card">
-          <b>${item.sessionFolder}</b> <span class="pill">${item.role}</span><br/>
+          <b>${item.sessionFolder}</b> <span class="pill">${item.role.toUpperCase()}</span><br/>
           <small>${item.language} | Chunks: self=${item.parts.local_self}, partner=${item.parts.remote_partner}, mix=${item.parts.combined_mix} | ${item.finishedAt}</small>
         </div>
       `).join('');
@@ -208,7 +214,7 @@
     $('saveProfileBtn').onclick = () => {
       const name = $('pName').value.trim();
       const age = Number($('pAge').value);
-      if (!name || !age) return alert('नाम और उम्र भरें।');
+      if (!name || !age) return alert('कृपया नाम और उम्र भरें।');
       profile = { name, age, gender: $('pGender').value, language: $('pLang').value };
       localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
       renderProfileBar();
@@ -224,6 +230,7 @@
       $('genCodeDisplay').textContent = code;
       $('genLinkDisplay').textContent = generatedLink;
       $('copyInviteBtn').disabled = false;
+      $('copyCodeBtn').disabled = false;
       $('enterHostRoomBtn').disabled = false;
     };
 
@@ -231,6 +238,13 @@
       if (!generatedLink) return;
       navigator.clipboard?.writeText(generatedLink);
       alert('Invite Link copied:\n' + generatedLink);
+    };
+
+    $('copyCodeBtn').onclick = () => {
+      const code = $('genCodeDisplay').textContent;
+      if (!code || code === '—') return;
+      navigator.clipboard?.writeText(code);
+      alert('Room Code copied: ' + code);
     };
 
     $('enterHostRoomBtn').onclick = () => {
@@ -241,40 +255,47 @@
 
     $('joinRoomBtn').onclick = () => {
       let raw = $('joinCodeInput').value.trim();
-      if (!raw) return alert('Room Code या Link डालें।');
+      if (!raw) return alert('Room Code या Invite Link डालें।');
       let role = $('joinRoleSelect').value;
       try {
         if (raw.startsWith('http')) {
           const u = new URL(raw);
           raw = u.searchParams.get('room') || raw;
-          role = u.searchParams.get('role') || role;
+          if (u.searchParams.get('role')) role = u.searchParams.get('role');
         }
       } catch (_) {}
       openRoom(raw.toUpperCase(), role);
     };
 
     function openRoom(code, role) {
-      if (!profile) { alert('पहले Profile submit करें।'); showScreen('screenOnboarding'); return; }
-      activeRoom = code;
-      activeRole = role;
+      if (!profile) { alert('पहले Step 1 Profile submit करें।'); showScreen('screenOnboarding'); return; }
+      activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
+      activeRole = role === 'guest' ? 'guest' : 'host';
       $('activeRoomCode').textContent = activeRoom;
-      $('roleBadge').textContent = role.toUpperCase();
-      $('partnerInfo').textContent = 'Waiting...';
+      $('roleBadge').textContent = activeRole.toUpperCase();
+      $('partnerInfo').textContent = 'Waiting for partner...';
       $('resultBox').innerHTML = '';
       $('recBtn').disabled = true;
+      $('stopBtn').disabled = true;
       $('roomStatus').textContent = 'Status: Ready in room. Tap "Connect Audio Room".';
       showScreen('screenRoom');
     }
 
     $('backHubBtn').onclick = () => {
       if (peer) { peer.destroy(); peer = null; }
+      remoteStreamGlobal = null;
       showScreen('screenHub');
     };
 
     $('shareRoomLinkBtn').onclick = () => {
       const link = buildInviteUrl(activeRoom, 'guest');
       navigator.clipboard?.writeText(link);
-      alert('Room Link copied:\n' + link);
+      alert('Guest Invite Link copied:\n' + link);
+    };
+
+    $('shareRoomCodeBtn').onclick = () => {
+      navigator.clipboard?.writeText(activeRoom);
+      alert('Room Code copied: ' + activeRoom);
     };
 
     const initParams = new URLSearchParams(location.search);
@@ -312,10 +333,10 @@
 
     $('connectMediaBtn').onclick = async () => {
       const stream = await getMic();
-      const hostPeerId = 'biz-room-' + activeRoom.replace(/[^a-zA-Z0-9_-]/g, '');
+      const basePeerId = 'biz-room-' + activeRoom.toLowerCase();
       const myPeerId = activeRole === 'host'
-        ? hostPeerId
-        : hostPeerId + '-guest-' + Math.floor(Math.random() * 99999);
+        ? basePeerId
+        : basePeerId + '-guest-' + Math.floor(Math.random() * 99999);
 
       if (peer) peer.destroy();
       peer = new Peer(myPeerId);
@@ -330,8 +351,8 @@
             incoming.on('stream', attachRemoteStream);
           });
         } else {
-          wireDataConn(peer.connect(hostPeerId));
-          mediaCall = peer.call(hostPeerId, stream);
+          wireDataConn(peer.connect(basePeerId));
+          mediaCall = peer.call(basePeerId, stream);
           mediaCall.on('stream', attachRemoteStream);
         }
       });
@@ -448,7 +469,7 @@
         };
       }
 
-      bindTrack(recLocal, 'local_self', chunksLocal, 'Separate: My Mic');
+       bindTrack(recLocal, 'local_self', chunksLocal, 'Separate: My Mic');
       bindTrack(recRemote, 'remote_partner', chunksRemote, 'Separate: Partner Audio');
       bindTrack(recCombined, 'combined_mix', chunksCombined, 'Combined: A + B Mix');
 

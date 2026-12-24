@@ -236,9 +236,11 @@
     const UPLOAD_URL = "https://script.google.com/macros/s/AKfycbx7_8IBc1zztdfEpuHUGe5EKlf_dkW6KFQOmQm8GVfAci6a4q2dA7Q1v5BPyNDiIT6iHg/exec";
     const CHUNK_MS = 240000;
     const DB_HOLD_MS = 3500;
-    const PROFILE_KEY = "murnova_profile_v11";
-    const HISTORY_KEY = "murnova_history_v11";
-    const REC_SEQ_KEY = "murnova_seq_v11";
+    const PROFILE_KEY = "murnova_profile_v12";
+    const HISTORY_KEY = "murnova_history_v12";
+    const REC_SEQ_KEY = "murnova_seq_v12";
+    const NAV_KEY = "murnova_nav_v12";
+    const DRAFT_KEY = "murnova_room_draft_v12";
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
     let profile = null, partnerProfile = null, activeRoom = "", activeRole = "guest", generatedLink = "";
@@ -247,20 +249,52 @@
     let chunksLocal = [], chunksRemote = [], chunksCombined = [];
     let currentRecCode = "", sessionFolder = "", sessionStamp = 0, stopsPending = 0;
     let timerInterval = null, recStartMs = 0, meterCtx = null, meterRaf = null, reviewBundle = null, isRecording = false, micActive = false, micAlertTimer = null;
+    let queuedChunksCount = 0;
     const uploadQueue = []; let flushing = false;
 
-    const showScreen = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
-    const nextRecNumber = () => { const n = Number(localStorage.getItem(REC_SEQ_KEY) || '0') + 1; localStorage.setItem(REC_SEQ_KEY, String(n)); return 'REC-' + String(n).padStart(4, '0'); };
-    const buildInviteUrl = (room, role = 'guest') => { const u = new URL(location.href); u.searchParams.set('room', room); u.searchParams.set('role', role); return u.toString(); };
+    function getCurrentScreenId() {
+      const el = document.querySelector('.screen.active');
+      return el ? el.id : 'screenOnboarding';
+    }
+
+    function saveDraftState(screenId = getCurrentScreenId()) {
+      const payload = {
+        screenId, activeRoom, activeRole, generatedLink,
+        genCode: $('genCodeDisplay')?.textContent || '—',
+        joinInput: $('joinCodeInput')?.value || '',
+        partnerProfile, currentRecCode, sessionFolder, sessionStamp,
+        recTimerText: $('recTimer')?.textContent || '00:00',
+        wasRecording: isRecording, queuedChunksCount
+      };
+      try {
+        sessionStorage.setItem(NAV_KEY, JSON.stringify(payload));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      $(id).classList.add('active');
+      saveDraftState(id);
+    }
+
+    const nextRecNumber = () => {
+      const n = Number(localStorage.getItem(REC_SEQ_KEY) || '0') + 1;
+      localStorage.setItem(REC_SEQ_KEY, String(n));
+      return 'REC-' + String(n).padStart(4, '0');
+    };
+    const buildInviteUrl = (room, role = 'guest') => {
+      const u = new URL(location.href);
+      u.searchParams.set('room', room);
+      u.searchParams.set('role', role);
+      return u.toString();
+    };
     const cleanTag = (v, f = "Unknown") => String(v || f).trim().replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, "_").slice(0, 40) || f;
 
     function renderProfileBar() {
       if (!profile) { $('topProfileChips').innerHTML = '<span class="chip">Profile: Not set</span>'; return; }
       $('topProfileChips').innerHTML = [
-        `Name: ${profile.name}`,
-        `Age: ${profile.age}`,
-        `Gender: ${profile.gender}`,
-        `Language: ${profile.language}`
+        `Name: ${profile.name}`, `Age: ${profile.age}`, `Gender: ${profile.gender}`, `Language: ${profile.language}`
       ].map(t => `<span class="chip">${t}</span>`).join('');
     }
 
@@ -278,19 +312,29 @@
       const prefix = (opt?.dataset?.code || profile?.langCode || 'GEN').toUpperCase();
       return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
     }
-    function resetHubGenerated() { generatedLink = ""; $('genCodeDisplay').textContent = "—"; $('genLinkDisplay').textContent = "—"; $('genPanel').classList.add('hidden'); }
+    function resetHubGenerated() {
+      generatedLink = ""; $('genCodeDisplay').textContent = "—"; $('genLinkDisplay').textContent = "—";
+      $('genPanel').classList.add('hidden'); saveDraftState('screenHub');
+    }
     function saveHistoryEntry(entry) {
       let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (_) {}
       list.unshift(entry); try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30))); } catch (_) {} renderHistory();
     }
     function renderHistory() {
       let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (_) {}
-      $('prevList').innerHTML = list.length ? list.map(i => `<div class="card"><b>${i.recCode}</b> <span class="mono">${i.sessionFolder}</span> <span class="pill">${i.role.toUpperCase()}</span><br/><small>${i.language} | ${i.status}</small></div>`).join('') : 'No local recordings saved yet.';
+      $('prevList').innerHTML = list.length
+        ? list.map(i => `<div class="card"><b>${i.recCode}</b> <span class="mono">${i.sessionFolder}</span> <span class="pill">${i.role.toUpperCase()}</span><br/><small>${i.language} | ${i.status}</small></div>`).join('')
+        : 'No local recordings saved yet.';
     }
 
     try {
       const saved = localStorage.getItem(PROFILE_KEY);
-      if (saved) { profile = JSON.parse(saved); $('pName').value = profile.name || ''; $('pAge').value = profile.age || ''; $('pGender').value = profile.gender || 'Male'; $('pLang').value = profile.language || 'Santhali'; renderProfileBar(); }
+      if (saved) {
+        profile = JSON.parse(saved);
+        $('pName').value = profile.name || ''; $('pAge').value = profile.age || '';
+        $('pGender').value = profile.gender || 'Male'; $('pLang').value = profile.language || 'Santhali';
+        renderProfileBar(); renderHistory();
+      }
     } catch (_) {}
 
     $('saveProfileBtn').onclick = () => {
@@ -301,15 +345,20 @@
       try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {}
       renderProfileBar(); renderHistory(); resetHubGenerated(); showScreen('screenHub');
     };
-    $('editProfileBtn').onclick = () => showScreen('screenOnboarding');
+    $('editProfileBtn').onclick = () => {
+      try { sessionStorage.removeItem(NAV_KEY); localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+      showScreen('screenOnboarding');
+    };
 
     $('genRoomBtn').onclick = () => {
       const code = randomLangRoomCode(); generatedLink = buildInviteUrl(code, 'guest');
-      $('genCodeDisplay').textContent = code; $('genLinkDisplay').textContent = generatedLink; $('genPanel').classList.remove('hidden');
+      $('genCodeDisplay').textContent = code; $('genLinkDisplay').textContent = generatedLink;
+      $('genPanel').classList.remove('hidden'); saveDraftState('screenHub');
     };
     $('copyInviteBtn').onclick = () => { navigator.clipboard?.writeText(generatedLink); alert('Meeting link copied'); };
     $('copyCodeBtn').onclick = () => { navigator.clipboard?.writeText($('genCodeDisplay').textContent); alert('Room code copied'); };
     $('enterHostRoomBtn').onclick = () => openRoom($('genCodeDisplay').textContent, 'host');
+    $('joinCodeInput').addEventListener('input', () => saveDraftState(getCurrentScreenId()));
     $('joinRoomBtn').onclick = () => {
       let raw = $('joinCodeInput').value.trim(); if (!raw) return alert('Room Code डालें।');
       let role = 'guest';
@@ -323,10 +372,8 @@
     function syncHostInviteBtn() {
       const btn = $('shareRoomLinkBtn');
       if (!btn) return;
-      const hide = activeRole !== 'host' || Boolean(partnerPresent || audioConnected);
-      btn.classList.toggle('hidden', hide);
+      btn.classList.toggle('hidden', activeRole !== 'host' || Boolean(partnerPresent || audioConnected));
     }
-
     function syncAudioToggleUi() {
       const btn = $('audioToggleBtn');
       if (!partnerPresent && !audioConnected) { btn.classList.add('hidden'); return; }
@@ -349,13 +396,7 @@
     async function enableMicCompletely() {
       if (micActive && cleanLocalStream) return cleanLocalStream;
       rawMicStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: { ideal: true },
-          noiseSuppression: { ideal: true },
-          autoGainControl: { ideal: true },
-          channelCount: { ideal: 1 },
-          sampleRate: { ideal: 48000 }
-        }
+        audio: { echoCancellation: { ideal: true }, noiseSuppression: { ideal: true }, autoGainControl: { ideal: true }, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }
       });
       audioCtxGraph = new (window.AudioContext || window.webkitAudioContext)();
       const src = audioCtxGraph.createMediaStreamSource(rawMicStream);
@@ -365,7 +406,6 @@
       const comp = audioCtxGraph.createDynamicsCompressor();
       comp.threshold.value = -22; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.15;
       const dst = audioCtxGraph.createMediaStreamDestination();
-
       const gateAnalyser = audioCtxGraph.createAnalyser(); gateAnalyser.fftSize = 256;
       const gateBuf = new Uint8Array(gateAnalyser.frequencyBinCount);
       src.connect(hp); hp.connect(lp); lp.connect(gateAnalyser);
@@ -374,9 +414,7 @@
         gateAnalyser.getByteTimeDomainData(gateBuf);
         let sum = 0; for (let i = 0; i < gateBuf.length; i++) { const v = (gateBuf[i] - 128) / 128; sum += v * v; }
         const rms = Math.sqrt(sum / gateBuf.length);
-        const now = audioCtxGraph.currentTime;
-        const targetGain = rms > 0.045 ? 1 : 0.04;
-        gate.gain.setTargetAtTime(targetGain, now, 0.04);
+        gate.gain.setTargetAtTime(rms > 0.045 ? 1 : 0.04, audioCtxGraph.currentTime, 0.04);
         requestAnimationFrame(updateGate);
       };
       lp.connect(gate); gate.connect(comp); comp.connect(dst);
@@ -411,20 +449,12 @@
           const pct = Math.min(100, Math.round(rms * 260));
           if (db !== null && (obj.heldDb === null || db >= obj.heldDb - 1 || now >= obj.holdUntil)) {
             obj.heldDb = db; obj.heldPct = pct; obj.holdUntil = now + DB_HOLD_MS;
-          } else if (db === null && now >= obj.holdUntil) {
-            obj.heldDb = null; obj.heldPct = 0;
-          }
+          } else if (db === null && now >= obj.holdUntil) { obj.heldDb = null; obj.heldPct = 0; }
           return { pct: obj.heldPct, text: obj.heldDb !== null ? `${obj.heldDb} dB` : '-inf dB' };
         };
         const s = step(selfA, micActive), r = step(remA, Boolean(remoteStreamGlobal));
-        if (!selfA || now - selfA.lastUi > 220) {
-          $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = s.text;
-          if (selfA) selfA.lastUi = now;
-        }
-        if (!remA || now - remA.lastUi > 220) {
-          $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text;
-          if (remA) remA.lastUi = now;
-        }
+        if (!selfA || now - selfA.lastUi > 220) { $('meterSelf').style.width = s.pct + '%'; $('dbSelf').textContent = s.text; if (selfA) selfA.lastUi = now; }
+        if (!remA || now - remA.lastUi > 220) { $('meterPartner').style.width = r.pct + '%'; $('dbPartner').textContent = r.text; if (remA) remA.lastUi = now; }
         meterRaf = requestAnimationFrame(tick);
       };
       meterRaf = requestAnimationFrame(tick);
@@ -468,7 +498,7 @@
           if (msg.peerId) remotePeerId = msg.peerId;
           partnerProfile = msg.profile;
           $('partnerInfo').textContent = `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})`;
-          setPartnerPresent(true);
+          setPartnerPresent(true); saveDraftState(getCurrentScreenId());
         }
         if (msg.type === 'audio_connect_request') {
           if (!micActive || !cleanLocalStream) { showMicOffWarning(); return; }
@@ -501,10 +531,7 @@
             mediaCall = call; call.answer(cleanLocalStream); call.on('stream', attachRemoteStream);
             call.peerConnection?.addEventListener('iceconnectionstatechange', () => $('iceState').textContent = call.peerConnection.iceConnectionState);
           });
-        } else {
-          remotePeerId = baseId;
-          wirePresenceConn(peer.connect(baseId, { reliable: true }));
-        }
+        } else { remotePeerId = baseId; wirePresenceConn(peer.connect(baseId, { reliable: true })); }
       });
       peer.on('error', e => { $('roomStatus').textContent = 'Status: Signaling - ' + e.type; });
     }
@@ -517,12 +544,13 @@
       callPeerForAudio(targetId);
     };
 
-    async function openRoom(code, role) {
+    async function openRoom(code, role, keepDraftMeta = false) {
       if (!profile) { alert('पहले Profile भरें।'); showScreen('screenOnboarding'); return; }
-      activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
-      activeRole = role === 'host' ? 'host' : 'guest';
-      partnerProfile = null; $('activeRoomCode').textContent = activeRoom; $('roleBadge').textContent = activeRole.toUpperCase();
-      $('partnerInfo').textContent = 'Waiting for partner...'; $('recBtn').disabled = true; $('stopBtn').disabled = true;
+      activeRoom = code.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase(); activeRole = role === 'host' ? 'host' : 'guest';
+      if (!keepDraftMeta) { partnerProfile = null; currentRecCode = ""; sessionFolder = ""; sessionStamp = 0; $('recNumber').textContent = 'REC-0000'; $('recTimer').textContent = '00:00'; }
+      $('activeRoomCode').textContent = activeRoom; $('roleBadge').textContent = activeRole.toUpperCase();
+      $('partnerInfo').textContent = partnerProfile ? `${partnerProfile.name} (${partnerProfile.age}, ${partnerProfile.language})` : 'Waiting for partner...';
+      $('recBtn').disabled = true; $('stopBtn').disabled = true;
       hideMicOffWarning(); await releaseMicCompletely(); cleanupRoomAll(); syncHostInviteBtn(); showScreen('screenRoom'); initPresencePeer();
     }
 
@@ -542,6 +570,7 @@
     }
     function queueChunk(key, idx, blob) {
       if (!blob || !blob.size) return;
+      queuedChunksCount++; saveDraftState(getCurrentScreenId());
       blobToBase64(blob).then(b64 => {
         uploadQueue.push({ type: 'chunk', sessionFolder, trackKey: key, partIndex: idx, partName: `${key}_part_${String(idx).padStart(4, '0')}.webm`, mimeType: blob.type || 'audio/webm', chunkBase64: b64 });
         flushQueue();
@@ -554,21 +583,20 @@
       const dest = ctx.createMediaStreamDestination();
       ctx.createMediaStreamSource(cleanLocalStream).connect(dest);
       if (remoteStreamGlobal) ctx.createMediaStreamSource(remoteStreamGlobal).connect(dest);
-
-      chunksLocal = []; chunksRemote = []; chunksCombined = [];
+      chunksLocal = []; chunksRemote = []; chunksCombined = []; queuedChunksCount = 0;
       currentRecCode = forcedCode || nextRecNumber(); sessionStamp = forcedStamp || Date.now();
       const hostName = activeRole === 'host' ? cleanTag(profile.name, 'Host') : cleanTag(partnerProfile?.name, 'Host');
       const guestName = activeRole === 'guest' ? cleanTag(profile.name, 'Guest') : cleanTag(partnerProfile?.name, 'Guest');
       sessionFolder = forcedFolder || `${activeRoom}_${currentRecCode}_${hostName}_x_${guestName}_${sessionStamp}`;
-
       isRecording = true; $('recNumber').textContent = currentRecCode; $('recTimer').textContent = '00:00';
-      recStartMs = Date.now(); clearInterval(timerInterval);
-      timerInterval = setInterval(() => { const s = Math.floor((Date.now() - recStartMs) / 1000); $('recTimer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 500);
-
+      recStartMs = Date.now(); saveDraftState('screenRoom'); clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const s = Math.floor((Date.now() - recStartMs) / 1000);
+        $('recTimer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }, 500);
       const tracks = [{ key: 'local_self', stream: cleanLocalStream, store: chunksLocal, label: 'Master: My Mic' }, { key: 'combined_mix', stream: dest.stream, store: chunksCombined, label: 'Master: Dual Mix' }];
       if (remoteStreamGlobal) tracks.splice(1, 0, { key: 'remote_partner', stream: remoteStreamGlobal, store: chunksRemote, label: 'Master: Partner' });
       stopsPending = tracks.length; const built = {}, recs = [], counters = {};
-
       tracks.forEach(t => {
         counters[t.key] = 0; const rec = new MediaRecorder(t.stream);
         rec.ondataavailable = e => { if (e.data && e.data.size) { t.store.push(e.data); queueChunk(t.key, ++counters[t.key], e.data); } };
@@ -577,6 +605,7 @@
           built[t.key] = { key: t.key, label: t.label, blob, url: URL.createObjectURL(blob), fileName: `${sessionFolder}_${t.key}.webm`, chunks: t.store.slice() };
           if (--stopsPending === 0) {
             clearInterval(timerInterval); reviewBundle = built; $('revRecNo').textContent = currentRecCode;
+            $('revStatus').textContent = `Session ${sessionFolder} ready (${queuedChunksCount} chunks queued/uploaded).`;
             $('reviewCards').innerHTML = Object.values(built).map(x => `<div class="card"><b>${x.label}</b><br/><br/><audio controls src="${x.url}"></audio><br/><br/><a class="mono" download="${x.fileName}" href="${x.url}">Download ${x.fileName}</a></div>`).join('');
             showScreen('screenReview');
           }
@@ -591,7 +620,7 @@
       isRecording = false; $('stopBtn').disabled = true; $('recBtn').disabled = true;
       if (notifyPeer) sendPresence({ type: 'stop_rec', recCode: currentRecCode });
       ($('stopBtn')._recs || []).forEach(r => { try { r.stop(); } catch (_) {} });
-      cleanupRoomAll(); await releaseMicCompletely();
+      cleanupRoomAll(); await releaseMicCompletely(); saveDraftState('screenReview');
     }
 
     $('recBtn').onclick = () => {
@@ -605,9 +634,10 @@
     };
     $('stopBtn').onclick = () => stopRecordingLocal(true);
 
-    $('retryBtn').onclick = async () => { reviewBundle = null; $('reviewCards').innerHTML = ''; await openRoom(activeRoom, activeRole); };
+    $('retryBtn').onclick = async () => { reviewBundle = null; $('reviewCards').innerHTML = ''; await openRoom(activeRoom, activeRole, false); };
     $('submitDriveBtn').onclick = async () => {
-      if (!reviewBundle) return; $('submitDriveBtn').disabled = true;
+      if (!reviewBundle) return alert('Reload ke baad RAM audio preview reset ho chuka hai; chunks pehle queue ho chuke hain. Nayi recording ke liye Retry dabayein.');
+      $('submitDriveBtn').disabled = true;
       const parts = {};
       for (const [k, item] of Object.entries(reviewBundle)) {
         parts[k] = item.chunks.length;
@@ -621,6 +651,41 @@
       saveHistoryEntry({ recCode: currentRecCode, sessionFolder, role: activeRole, language: profile.language, status: 'Submitted', finishedAt });
       await flushQueue(); $('revStatus').textContent = 'Recording submitted.';
     };
+
+    window.addEventListener('beforeunload', (e) => {
+      saveDraftState(getCurrentScreenId());
+      if (isRecording || uploadQueue.length > 0) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    (function restoreSessionOnLoad() {
+      try {
+        const raw = sessionStorage.getItem(NAV_KEY) || localStorage.getItem(DRAFT_KEY);
+        if (!raw || !profile) return;
+        const d = JSON.parse(raw);
+        if (d.joinInput) $('joinCodeInput').value = d.joinInput;
+        if (d.generatedLink && d.genCode && d.genCode !== '—') {
+          generatedLink = d.generatedLink; $('genCodeDisplay').textContent = d.genCode;
+          $('genLinkDisplay').textContent = d.generatedLink; $('genPanel').classList.remove('hidden');
+        }
+        partnerProfile = d.partnerProfile || null; currentRecCode = d.currentRecCode || '';
+        sessionFolder = d.sessionFolder || ''; sessionStamp = d.sessionStamp || 0; queuedChunksCount = d.queuedChunksCount || 0;
+        if (currentRecCode) $('recNumber').textContent = currentRecCode;
+        if (d.recTimerText) $('recTimer').textContent = d.recTimerText;
+        if (d.screenId === 'screenHub') showScreen('screenHub');
+        else if (d.screenId === 'screenRoom' && d.activeRoom) {
+          openRoom(d.activeRoom, d.activeRole || 'guest', true).then(() => {
+            if (d.wasRecording) $('roomStatus').textContent = 'Status: Page reloaded during recording — live mic/peer reset; tap Mic: ON & Connect Audio Room to resume.';
+          });
+        } else if (d.screenId === 'screenReview') {
+          $('revRecNo').textContent = currentRecCode || 'REC-0000';
+          $('revStatus').textContent = `Page reloaded — Folder: ${sessionFolder || '—'} | RAM audio preview reset (already-cut chunks were queued).`;
+          $('reviewCards').innerHTML = '<div class="card"><b>Reload Notice</b><br/><small>Browser reload ke baad local audio player blobs reset ho jaate hain. Nayi recording ke liye Retry dabayein ya Hub par jayein.</small></div>';
+          $('submitDriveBtn').disabled = true; showScreen('screenReview');
+        }
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>
+
+      
